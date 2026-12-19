@@ -1,0 +1,47 @@
+model,scenario,start,t,quantity,value,leader_wp_defend,leader_wp_foul,lo,hi
+estimated,S1,BC,3.000000,leader gain from fouling (pp),-1.404234,0.961575,0.947533,-3.058533,-0.466527
+estimated,S1,BC,5.000000,leader gain from fouling (pp),-1.556628,0.936456,0.920889,-3.115753,-0.170309
+estimated,S1,BC,8.000000,leader gain from fouling (pp),-0.488745,0.902988,0.898100,-2.417131,1.320007
+estimated,S1,BC,12.000000,leader gain from fouling (pp),-0.712973,0.884076,0.876947,-2.600687,0.983165
+estimated,S1,BC,18.000000,leader gain from fouling (pp),-2.291451,0.881592,0.858677,-3.900222,-1.705552
+estimated,S1,FC,3.000000,leader gain from fouling (pp),1.836644,0.916931,0.935297,0.252172,3.114805
+estimated,S1,FC,5.000000,leader gain from fouling (pp),1.513095,0.900008,0.915139,-0.175840,3.009016
+estimated,S1,FC,8.000000,leader gain from fouling (pp),0.768986,0.887609,0.895299,-1.104947,2.529944
+estimated,S1,FC,12.000000,leader gain from fouling (pp),-0.468752,0.880527,0.875839,-2.160056,1.155459
+estimated,S1,FC,18.000000,leader gain from fouling (pp),-1.820519,0.876051,0.857846,-3.397460,-0.349384
+estimated,S2,BC,5.000000,trailing defence gain from fouling (pp),0.166765,,,,
+estimated,S2,BC,10.000000,trailing defence gain from fouling (pp),0.730069,,,,
+estimated,S2,BC,15.000000,trailing defence gain from fouling (pp),1.379772,,,,
+estimated,S2,BC,24.000000,trailing defence gain from fouling (pp),2.654265,,,,
+estimated,S3,FT,2.000000,"gain from missing the last FT, down 2 (pp)",6.025731,,,4.782044,7.343817
+estimated,S3,FT,5.000000,"gain from missing the last FT, down 2 (pp)",5.136739,,,3.499883,7.292429
+estimated,S3,FT,8.000000,"gain from missing the last FT, down 2 (pp)",2.149721,,,0.199962,3.863389
+estimated,S3,FT,12.000000,"gain from missing the last FT, down 2 (pp)",-0.586686,,,-1.797087,1.341434
+estimated,timeout,BC,2.700000,"largest value of a timeout, down 1 (pp)",13.563349,,,11.269058,15.904191
+estimated,timeout,BC,3.000000,"largest value of a timeout, down 2 (pp)",8.928842,,,6.907812,10.857512
+estimated,timeout,BC,2.800000,"largest value of a timeout, down 3 (pp)",4.089277,,,1.942371,5.065158
+league-average,S1,BC,3.000000,leader gain from fouling (pp),11.670167,0.872887,0.989588,,
+league-average,S1,BC,5.000000,leader gain from fouling (pp),13.543089,0.836843,0.972274,,
+league-average,S1,BC,8.000000,leader gain from fouling (pp),7.859996,0.836843,0.915443,,
+league-average,S1,BC,12.000000,leader gain from fouling (pp),5.420414,0.836843,0.891047,,
+league-average,S1,BC,18.000000,leader gain from fouling (pp),1.805013,0.836843,0.854893,,
+league-average,S1,FC,3.000000,leader gain from fouling (pp),11.670167,0.872887,0.989588,,
+league-average,S1,FC,5.000000,leader gain from fouling (pp),13.543089,0.836843,0.972274,,
+league-average,S1,FC,8.000000,leader gain from fouling (pp),7.859996,0.836843,0.915443,,
+league-average,S1,FC,12.000000,leader gain from fouling (pp),5.420414,0.836843,0.891047,,
+league-average,S1,FC,18.000000,leader gain from fouling (pp),1.805013,0.836843,0.854893,,
+league-average,S2,BC,5.000000,trailing defence gain from fouling (pp),0.363950,,,,
+league-average,S2,BC,10.000000,trailing defence gain from fouling (pp),0.865904,,,,
+league-average,S2,BC,15.000000,trailing defence gain from fouling (pp),2.160927,,,,
+league-average,S2,BC,24.000000,trailing defence gain from fouling (pp),4.744267,,,,
+league-average,S3,FT,2.000000,"gain from missing the last FT, down 2 (pp)",0.986403,,,,
+league-average,S3,FT,5.000000,"gain from missing the last FT, down 2 (pp)",-1.494434,,,,
+league-average,S3,FT,8.000000,"gain from missing the last FT, down 2 (pp)",-6.197677,,,,
+league-average,S3,FT,12.000000,"gain from missing the last FT, down 2 (pp)",-6.418937,,,,
+league-average,timeout,BC,0.100000,"largest value of a timeout, down 1 (pp)",0.000000,,,,
+league-average,timeout,BC,0.100000,"largest value of a timeout, down 2 (pp)",0.000000,,,,
+league-average,timeout,BC,0.100000,"largest value of a timeout, down 3 (pp)",0.000000,,,,
+"estimated, free-throw rebound 0.135 (Kenter)",S3,FT,2.000000,"gain from missing the last FT, down 2 (pp)",1.611144,,,,
+"estimated, free-throw rebound 0.135 (Kenter)",S3,FT,5.000000,"gain from missing the last FT, down 2 (pp)",-0.662127,,,,
+"estimated, free-throw rebound 0.135 (Kenter)",S3,FT,8.000000,"gain from missing the last FT, down 2 (pp)",-3.356548,,,,
+"estimated, free-throw rebound 0.135 (Kenter)",S3,FT,12.000000,"gain from missing the last FT, down 2 (pp)",-5.802386,,,,

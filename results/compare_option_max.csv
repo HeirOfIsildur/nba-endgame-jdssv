@@ -1,0 +1,13 @@
+model,lead,start,max_3_24,at_s
+estimated,3,BC,0.155409,18.700000
+estimated,3,FC,2.117848,4.400000
+estimated,4,BC,0.085384,24.000000
+estimated,4,FC,0.103857,21.800000
+estimated,5,BC,0.149507,4.900000
+estimated,5,FC,0.193509,4.500000
+league-average,3,BC,13.543089,5.000000
+league-average,3,FC,13.543089,5.000000
+league-average,4,BC,4.579231,11.100000
+league-average,4,FC,4.579231,11.100000
+league-average,5,BC,2.361977,19.100000
+league-average,5,FC,2.361977,19.100000

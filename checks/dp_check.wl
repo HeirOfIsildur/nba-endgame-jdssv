@@ -2,13 +2,22 @@
    specification in src/nbaeg/dp.py (docstring), not from its loops: memoized recursion over exact
    rationals. Compared state by state with the numba solver (checks/dp_small_python.json).
    Part 2: symbolic last-FT break-even identity, checked on the full fitted model.
-   usage: wolframscript -file checks/dp_check.wl   (run from the repo root) *)
+   usage: wolframscript -file checks/dp_check.wl        (run from the repo root; the main small instance)
+          wolframscript -file checks/dp_check.wl dist   (second instance: foul-time and FG rebound-delay
+                                                         distributions, only the leading defence may foul) *)
 $RecursionLimit = 100000;
 dir = DirectoryName[$InputFileName];
-in = Import[FileNameJoin[{dir, "dp_small_inputs.json"}], "RawJSON"];
+tag = If[Length[$ScriptCommandLine] > 1, "_" <> $ScriptCommandLine[[2]], ""];
+in = Import[FileNameJoin[{dir, "dp_small_inputs" <> tag <> ".json"}], "RawJSON"];
 r[x_] := x/1000;
 {M2, M3, X2, X3, NONE} = r /@ (in /@ {"M2", "M3", "X2", "X3", "NONE"});
-ALLOW2 = in["ALLOW2"]; FE = in["FE"]; CTO = in["C_TO"]; RT = in["RT"]; SC = in["SC"];
+ALLOW2 = in["ALLOW2"]; CTO = in["C_TO"]; SC = in["SC"];
+(* foul times by start type and field-goal rebound delays: one value each in the main model, or distributions
+   (steps and weights; zero weights pad shorter lists) *)
+FE = in["FE"]; If[VectorQ[FE, IntegerQ], FE = List /@ FE; FW = Table[{1}, Length[FE]], FW = Map[r, in["FW"], {2}]];
+RT = in["RT"]; If[IntegerQ[RT], RT = {RT}; WR = {1}, WR = r /@ in["WR"]];
+(* whether the defence may foul when it leads / when it is level or behind *)
+foulLead = Lookup[in, "foul_lead", True]; foulOther = Lookup[in, "foul_other", True];
 (* rebound-delay distributions of ordinary and deliberate FT misses: delays (steps) and weights *)
 RTO = in["RTO"]; RTD = in["RTD"]; WO = r /@ in["WO"]; WD = r /@ in["WD"];
 {psf, ptov, rfg, thfg, etafg, rft, rdm, thft, thdm, etaft, etadm, q, psf3, ppre, ot} =
@@ -25,18 +34,27 @@ term[d_] := Which[d > 0, 1, d < 0, 0, True, ot];
 (* value of the team with the ball, at a possession phase *)
 v[n_, d_, s_, a_, b_, ga_, gb_] /; d =!= cl[d] := v[n, cl[d], s, a, b, ga, gb];
 (* with probability ppre the offence beats a committed foul: it may release its best shot after
-   tau < FE[s] steps (early[...]) instead of accepting the foul *)
-v[n_, d_, s_, a_, b_, ga_, gb_] := v[n, d, s, a, b, ga, gb] = Module[{val, nf, vf, p3},
+   tau < e steps (early[...], e the foul time) instead of accepting the foul. With a foul-time distribution the
+   foul value is the weighted average over the foul times; a foul time that would come after the buzzer means
+   no foul (the offence's play value). The foul is available if some foul time arrives before the end. *)
+v[n_, d_, s_, a_, b_, ga_, gb_] := v[n, d, s, a, b, ga, gb] = Module[{val, parts, can},
    If[n <= 0, Return[term[d]]];
    val = play[n, d, s, a, b, ga, gb];
-   nf = n - FE[[s + 1]];
-   If[nf > 0,
-    vf = If[gb == 1, v[nf, d, Which[s == 1, 1, s >= 3, If[nf > SC, 4, 1], True, 0], a, b, ga, 0],
-      p3 = If[d <= -3, psf3, 0]; (1 - p3) f[2, nf, d, a, b, ga, 0] + p3 f[3, nf, d, a, b, ga, 0]];
-    vf = (1 - ppre) vf + ppre Max[vf, early[n, d, s, a, b, ga, gb]];
-    val = Min[val, vf]];
+   can = If[d < 0, foulLead, foulOther];
+   parts = Table[If[FW[[s + 1, k]] == 0, Nothing,
+      With[{e = FE[[s + 1, k]], w = FW[[s + 1, k]]},
+       If[n - e <= 0, {False, w val}, {True, w foulval[n, d, s, a, b, ga, gb, e]}]]], {k, Length[FE[[s + 1]]]}];
+   If[can && Or @@ parts[[All, 1]], val = Min[val, Total[parts[[All, 2]]]]];
    If[s == 0 && a > 0, val = Max[val, v[n, d, 1, a - 1, b, ga, gb]]];
    val];
+
+foulval[n_, d_, s_, a_, b_, ga_, gb_, e_] := Module[{nf = n - e, vf, p3},
+   vf = If[gb == 1, v[nf, d, Which[s == 1, 1, s >= 3, If[nf > SC, 4, 1], True, 0], a, b, ga, 0],
+     p3 = If[d <= -3, psf3, 0]; (1 - p3) f[2, nf, d, a, b, ga, 0] + p3 f[3, nf, d, a, b, ga, 0]];
+   (1 - ppre) vf + ppre Max[vf, early[n, d, s, a, b, ga, gb, e]]];
+
+(* value of a missed field goal rebounded after a delay drawn from (RT, WR) *)
+fgmiss[n2_, d_, a_, b_, ga_, gb_] := Sum[WR[[k]] miss[n2 - RT[[k]], d, a, b, ga, gb, rfg, thfg, etafg], {k, Length[RT]}];
 
 (* value of a k-point shot after tau steps *)
 shot[n_, d_, s_, a_, b_, ga_, gb_, k_, tau_] := Module[{n2, n3, lost, mk, ms, sf, pm, px, cs},
@@ -45,13 +63,13 @@ shot[n_, d_, s_, a_, b_, ga_, gb_, k_, tau_] := Module[{n2, n3, lost, mk, ms, sf
    If[n2 <= 0,
     mk = term[d + k]; ms = term[d]; sf = f[k, 0, d, a, b, ga, 0],
     mk = 1 - v[n2, -(d + k), 0, b, a, gb, ga]; sf = f[k, n2, d, a, b, ga, 0];
-    n3 = n2 - RT;
-    ms = miss[n3, d, a, b, ga, gb, rfg, thfg, etafg]];
+    ms = fgmiss[n2, d, a, b, ga, gb]];
    {pm, px} = If[k == 2, {M2[[cs + 1, tau]], X2[[cs + 1, tau]]}, {M3[[cs + 1, tau]], X3[[cs + 1, tau]]}];
    (ptov + NONE[[cs + 1, tau]]) lost + psf sf + pm mk + px ms];
-early[n_, d_, s_, a_, b_, ga_, gb_] := Max[-1, Table[
-    If[k == 2 && ALLOW2[[If[s >= 4, 1, s] + 1, tau]] == 0, -1, shot[n, d, s, a, b, ga, gb, k, tau]],
-    {tau, 1, FE[[s + 1]] - 1}, {k, {2, 3}}]];
+(* shots released before the foul arrives, within the time the offence has (the shot clock where it binds) *)
+early[n_, d_, s_, a_, b_, ga_, gb_, e_] := Module[{scl = clk[s]}, Max[-1, Table[
+     If[k == 2 && ALLOW2[[If[s >= 4, 1, s] + 1, tau]] == 0, -1, shot[n, d, s, a, b, ga, gb, k, tau]],
+     {tau, 1, Min[e - 1, If[scl > 0 && n > scl, scl, n]]}, {k, {2, 3}}]]];
 
 play[n_, d_, s_, a_, b_, ga_, gb_] := Module[{best, n2, n3, lost, mk, ms, sf, pm, px, nt, clock, cs, scl},
    (* where the remaining shot clock scl is shorter than the game clock it forces a shot within scl steps;
@@ -66,8 +84,7 @@ play[n_, d_, s_, a_, b_, ga_, gb_] := Module[{best, n2, n3, lost, mk, ms, sf, pm
      If[n2 <= 0,
       mk = term[d + k]; ms = term[d]; sf = f[k, 0, d, a, b, ga, 0],
       mk = 1 - v[n2, -(d + k), 0, b, a, gb, ga]; sf = f[k, n2, d, a, b, ga, 0];
-      n3 = n2 - RT;
-      ms = miss[n3, d, a, b, ga, gb, rfg, thfg, etafg]];
+      ms = fgmiss[n2, d, a, b, ga, gb]];
      {pm, px} = If[k == 2, {M2[[cs + 1, tau]], X2[[cs + 1, tau]]}, {M3[[cs + 1, tau]], X3[[cs + 1, tau]]}];
      best = Max[best, (ptov + NONE[[cs + 1, tau]]) lost + psf sf + pm mk + px ms],
      {k, {2, 3}}],
@@ -95,7 +112,7 @@ f[1, n_, d_, a_, b_, ga_, gb_] := Max @@ fparts[n, d, a, b, ga, gb];
 f[j_, n_, d_, a_, b_, ga_, gb_] := f[j, n, d, a, b, ga, gb] =
    q f[j - 1, n, d + 1, a, b, ga, gb] + (1 - q) f[j - 1, n, d, a, b, ga, gb];
 
-py = Import[FileNameJoin[{dir, "dp_small_python.json"}], "RawJSON"];
+py = Import[FileNameJoin[{dir, "dp_small_python" <> tag <> ".json"}], "RawJSON"];
 dv = Table[Abs[N[v @@ Most[row], 30] - Last[row]], {row, py["V"]}];
 dft = Flatten@Table[Abs[N[fparts[row[[1]], row[[2]], row[[3]], row[[4]], 0, 0], 30] - row[[5 ;; 6]]], {row, py["FT"]}];
 exampleExact = v[NS, -3, 0, 0, 0, 0, 0];
@@ -128,9 +145,11 @@ res = <|"wolframVersion" -> $Version,
    "identitySymbols" -> ToString[identFree],
    "breakEvenFormula" -> "rho* = (q (mk - l_dm) + (1-q) (rho_ft (k_ft - l_dm) + (1-rho_ft) (l_ft - l_dm)))/(k_dm - l_dm)",
    "pPreSmallInstance" -> ToString[ppre, InputForm], "rtoRtdSmallInstance" -> {RTO, RTD, ToString[WD, InputForm]},
+   "foulTimes" -> ToString[{FE, FW}, InputForm], "fgReboundDelays" -> ToString[{RT, WR}, InputForm],
+   "foulLeadFoulOther" -> {foulLead, foulOther},
    "fittedRows" -> Length[chk], "maxIdentityResidual" -> Max[chk[[All, 1]]],
    "signAgreementAll" -> And @@ chk[[All, 2]]|>;
-Export[FileNameJoin[{dir, "dp_check_out.json"}], res, "JSON"];
+Export[FileNameJoin[{dir, "dp_check_out" <> tag <> ".json"}], res, "JSON"];
 Print[res];
 If[Max[dv] > 10^-12 || Max[dft] > 10^-12 || ident =!= True || identSame =!= True || !(And @@ chk[[All, 2]]), Print["CHECK_FAILED"]; Exit[1]];
 Print["ALL_CHECKS_PASSED"];

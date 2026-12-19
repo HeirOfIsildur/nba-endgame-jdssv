@@ -7,3 +7,6 @@ data/derived/
 results/boot/
 checks/dp_check_run.json
 .DS_Store
+revision/*.aux
+revision/*.log
+revision/*.out

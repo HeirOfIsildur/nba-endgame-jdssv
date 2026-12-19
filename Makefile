@@ -8,8 +8,8 @@ W ?= 4
 
 # stages depend on each other's outputs: never run them in parallel
 .NOTPARALLEL:
-.PHONY: env all data build possessions estimate maps observed boot figures headline check test paper supplement sensitivity palette
-all: data build possessions estimate maps observed boot sensitivity palette figures headline
+.PHONY: env all data build possessions estimate maps observed boot figures headline check test paper supplement sensitivity palette revision
+all: data build possessions estimate maps observed boot sensitivity revision palette figures headline
 
 env:
 	uv venv -p 3.13 .venv && uv pip install -p .venv -r requirements-lock.txt && uv pip install -p .venv -e . pytest
@@ -36,6 +36,7 @@ headline:
 check:
 	$(PY) -m nbaeg.checks
 	wolframscript -file checks/dp_check.wl
+	wolframscript -file checks/dp_check.wl dist
 test:
 	$(PY) -m pytest -q tests
 paper:
@@ -46,5 +47,8 @@ supplement:
 sensitivity:
 	$(PY) -m nbaeg.sensitivity
 	$(PY) -m nbaeg.linkage
+revision:
+	$(PY) -m nbaeg.compare
+	$(PY) -m nbaeg.ablation
 palette:
 	$(PY) scripts/check_palette.py

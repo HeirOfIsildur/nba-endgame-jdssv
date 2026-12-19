@@ -39,6 +39,10 @@ Moves, in order (each side maximises its own win probability):
              instead of a live offensive rebound; a share eta_dm (eta_ft) of the lost rebounds are dead-ball
              team rebounds to the defence (out of bounds off the shooting team): the opponent inbounds in its
              backcourt (BC) instead of a live defensive rebound.
+Durations are fixed in the main analysis. For sensitivity analyses the foul time and the field-goal rebound delay
+may be distributions on the grid (FE/FW by start type, RT/WR), like the FT rebound delays; a foul whose time would
+come after the buzzer does not happen (the offence's play stands). foul_lead / foul_other switch off the defence's
+foul when it leads / when it is level or behind (Kenter's comparison: the value of the option to foul when ahead).
 """
 import json
 
@@ -77,9 +81,13 @@ def _ft_miss(V, n3, di, d, a, b, ga, gb, rho, th, eta, SC, ot):
 
 @njit(cache=True)
 def _solve(M2, M3, X2, X3, NONE, ALLOW2, p_sf, p_tov, rho_fg, th_fg, eta_fg, rho_ft, rho_dm, th_ft, th_dm, eta_ft, eta_dm, q, p_sf3,
-           p_pre, FE, C_TO, RT, RTO, WO, RTD, WD, ot, SC):
+           p_pre, FE, FW, C_TO, RT, WR, RTO, WO, RTD, WD, ot, SC, foul_lead, foul_other):
+    # FE[s, k] / FW[s, k]: foul times (steps) and their weights by start type (one time with weight 1 in the main
+    # analysis; zero weights pad shorter distributions); RT / WR: field-goal rebound delays and weights (likewise);
+    # foul_lead / foul_other: whether the defence may foul when it leads / when it is level or behind
     N = M2.shape[1]                                        # horizon in steps
     SCT = max(1, SC - C_TO)                                # shot clock left after a live timeout following an OREB
+    runmax = np.empty(N + 2)                               # best shot value released within tau steps
     V = np.zeros((N + 1, ND, NS_, NA, NA, 2, 2))
     NF = np.full((N + 1, ND, NS_, NA, NA, 2, 2), np.nan)     # offence's best play (no defensive foul)
     FL = np.full((N + 1, ND, NS_, NA, NA, 2, 2), np.nan)     # value if the defence fouls (NaN = cannot)
@@ -110,8 +118,9 @@ def _solve(M2, M3, X2, X3, NONE, ALLOW2, p_sf, p_tov, rho_fg, th_fg, eta_fg, rho
                                     else:
                                         best = _term(d, ot)
                                     bk, bt = 0, 0
-                                    early = -1.0                 # best shot released before a foul arrives
-                                    for tau in range(1, (cl if clock else n) + 1):
+                                    cur = -1.0                   # best shot released so far (for beating a foul)
+                                    taumax = cl if clock else n
+                                    for tau in range(1, taumax + 1):
                                         n2 = n - tau
                                         t1 = tau - 1
                                         if n2 <= 0:
@@ -128,18 +137,22 @@ def _solve(M2, M3, X2, X3, NONE, ALLOW2, p_sf, p_tov, rho_fg, th_fg, eta_fg, rho
                                             else:
                                                 v_mk = 1.0 - V[n2, _ci(-(d + k)), 0, b, a, gb, ga]
                                                 v_sf = F[k, n2, di, a, b, ga, 0]
-                                                # kept (OREB, or a frontcourt inbound) or lost (opponent LIVE, or BC)
-                                                v_ms = _ft_miss(V, n2 - RT, di, d, a, b, ga, gb, rho_fg, th_fg, eta_fg,
-                                                                SC, ot)
+                                                # kept (OREB, or a frontcourt inbound) or lost (opponent LIVE, or BC),
+                                                # averaged over the rebound-delay distribution
+                                                v_ms = 0.0
+                                                for kr in range(RT.shape[0]):
+                                                    v_ms += WR[kr] * _ft_miss(V, n2 - RT[kr], di, d, a, b, ga, gb, rho_fg,
+                                                                              th_fg, eta_fg, SC, ot)
                                             if k == 2:
                                                 pm, px = M2[cs, t1], X2[cs, t1]
                                             else:
                                                 pm, px = M3[cs, t1], X3[cs, t1]
                                             v = (p_tov + NONE[cs, t1]) * v_lost + p_sf * v_sf + pm * v_mk + px * v_ms
-                                            if tau < FE[s] and v > early:
-                                                early = v
+                                            if v > cur:
+                                                cur = v
                                             if v > best + 1e-13:
                                                 best, bk, bt = v, k, tau
+                                        runmax[tau] = cur
                                     play = best
                                     if (s == 2 or s == 3) and a > 0:         # timeout from a live ball
                                         nt = n - C_TO
@@ -152,8 +165,21 @@ def _solve(M2, M3, X2, X3, NONE, ALLOW2, p_sf, p_tov, rho_fg, th_fg, eta_fg, rho
                                     BK[n, di, s, a, b, ga, gb] = bk
                                     BT[n, di, s, a, b, ga, gb] = bt
                                     val = play
-                                    nf = n - FE[s]
-                                    if nf > 0:                               # the defence may foul
+                                    # the defence may foul if the foul can arrive before the end (some foul time
+                                    # nf > 0); a foul time that would arrive after the buzzer means no foul: the
+                                    # offence's play stands
+                                    can = foul_lead if d < 0 else foul_other
+                                    vf = 0.0
+                                    hit = False
+                                    for kf in range(FE.shape[1]):
+                                        w = FW[s, kf]
+                                        if w == 0.0:
+                                            continue
+                                        nf = n - FE[s, kf]
+                                        if nf <= 0:
+                                            vf += w * play
+                                            continue
+                                        hit = True
                                         if gb == 1:
                                             if s == 1:
                                                 s2 = 1
@@ -161,12 +187,17 @@ def _solve(M2, M3, X2, X3, NONE, ALLOW2, p_sf, p_tov, rho_fg, th_fg, eta_fg, rho
                                                 s2 = 4 if nf > SC else 1
                                             else:
                                                 s2 = 0
-                                            vf = V[nf, di, s2, a, b, ga, 0]
+                                            vk = V[nf, di, s2, a, b, ga, 0]
                                         else:
                                             p3 = p_sf3 if d <= -3 else 0.0
-                                            vf = (1.0 - p3) * F[2, nf, di, a, b, ga, 0] + p3 * F[3, nf, di, a, b, ga, 0]
-                                        # with prob p_pre the offence beats the foul: an earlier shot, if better
-                                        vf = (1.0 - p_pre) * vf + p_pre * max(vf, early)
+                                            vk = (1.0 - p3) * F[2, nf, di, a, b, ga, 0] + p3 * F[3, nf, di, a, b, ga, 0]
+                                        # with prob p_pre the offence beats the foul: a shot released before it
+                                        # arrives (tau < FE), if better
+                                        te = min(FE[s, kf] - 1, taumax)
+                                        early = runmax[te] if te >= 1 else -1.0
+                                        vk = (1.0 - p_pre) * vk + p_pre * max(vk, early)
+                                        vf += w * vk
+                                    if can and hit:
                                         FL[n, di, s, a, b, ga, gb] = vf
                                         val = min(val, vf)
                                     if s == 0 and a > 0:                     # timeout before the inbound
@@ -247,14 +278,37 @@ def params_fitted(sc=None, cv=None, **over):
     sc.update(over)
     M2, M3, X2, X3, NONE, ALLOW2 = curves_from_estimates(cv, sc)
     FE = np.array([steps(sc[f'foul_el_{t}']) for t in TYPES] + [steps(sc['foul_el_FC'])] * 2, np.int64)
-    return dict(M2=M2, M3=M3, X2=X2, X3=X3, NONE=NONE, ALLOW2=ALLOW2, p_sf=sc['p_sfoul'],
-                p_tov=sc['p_tov'], rho_fg=sc['rho_fg'], th_fg=sc.get('th_fg', 0.0), eta_fg=sc.get('eta_fg', 0.0),
-                rho_ft=sc['rho_ft'], rho_dm=sc['rho_dm'],
-                th_ft=sc.get('th_ft', 0.0), th_dm=sc.get('th_dm', 0.0), eta_ft=sc.get('eta_ft', 0.0),
-                eta_dm=sc.get('eta_dm', 0.0), q=sc['q'], p_sf3=sc['p_sf3'], p_pre=sc.get('p_pre', 0.0), FE=FE,
-                C_TO=steps(sc['to_cost_live']), RT=steps(sc['reb_time']),
-                **delays('RTO', 'WO', sc.get('rto_dist'), sc.get('reb_time_ft_ord', sc['reb_time_ft'])),
-                **delays('RTD', 'WD', sc.get('rtd_dist'), sc['reb_time_ft']), ot=0.5, SC=steps(sc.get('shot_clock', 14.0)))
+    par = dict(M2=M2, M3=M3, X2=X2, X3=X3, NONE=NONE, ALLOW2=ALLOW2, p_sf=sc['p_sfoul'],
+               p_tov=sc['p_tov'], rho_fg=sc['rho_fg'], th_fg=sc.get('th_fg', 0.0), eta_fg=sc.get('eta_fg', 0.0),
+               rho_ft=sc['rho_ft'], rho_dm=sc['rho_dm'],
+               th_ft=sc.get('th_ft', 0.0), th_dm=sc.get('th_dm', 0.0), eta_ft=sc.get('eta_ft', 0.0),
+               eta_dm=sc.get('eta_dm', 0.0), q=sc['q'], p_sf3=sc['p_sf3'], p_pre=sc.get('p_pre', 0.0), FE=FE,
+               C_TO=steps(sc['to_cost_live']), RT=steps(sc['reb_time']),
+               **delays('RTO', 'WO', sc.get('rto_dist'), sc.get('reb_time_ft_ord', sc['reb_time_ft'])),
+               **delays('RTD', 'WD', sc.get('rtd_dist'), sc['reb_time_ft']), ot=0.5, SC=steps(sc.get('shot_clock', 14.0)))
+    # optional (sensitivity analyses only): foul-time and field-goal rebound-delay distributions, and switching off
+    # one team's foul
+    if sc.get('foul_el_dist') is not None:
+        par['FE'], par['FW'] = foul_dists(sc['foul_el_dist'])
+    if sc.get('reb_time_dist') is not None:
+        par.update(delays('RT', 'WR', sc['reb_time_dist'], sc['reb_time']))
+    for k in ('foul_lead', 'foul_other'):
+        if k in sc:
+            par[k] = bool(sc[k])
+    return par
+
+
+def foul_dists(dist):
+    """Foul-time distributions on the grid by start type, dist = {type: (seconds, weights)} for BC, FC, LIVE, OREB
+    (FC14 and FC14T use FC's), as FE[s, k] steps and FW[s, k] weights, padded with zero weights."""
+    per = [delays('n', 'w', dist[t], None) for t in TYPES]
+    per += [per[TYPES.index('FC')]] * 2
+    K = max(len(x['n']) for x in per)
+    FE = np.ones((NS_, K), np.int64)
+    FW = np.zeros((NS_, K))
+    for s, x in enumerate(per):
+        FE[s, :len(x['n'])], FW[s, :len(x['n'])] = x['n'], x['w']
+    return FE, FW
 
 
 def delays(kn, kw, dist, mean):
@@ -294,11 +348,29 @@ def params_hand():
 
 
 ORDER = ['M2', 'M3', 'X2', 'X3', 'NONE', 'ALLOW2', 'p_sf', 'p_tov', 'rho_fg', 'th_fg', 'eta_fg', 'rho_ft', 'rho_dm', 'th_ft', 'th_dm', 'eta_ft',
-         'eta_dm', 'q', 'p_sf3', 'p_pre', 'FE', 'C_TO', 'RT', 'RTO', 'WO', 'RTD', 'WD', 'ot', 'SC']
+         'eta_dm', 'q', 'p_sf3', 'p_pre', 'FE', 'FW', 'C_TO', 'RT', 'WR', 'RTO', 'WO', 'RTD', 'WD', 'ot', 'SC',
+         'foul_lead', 'foul_other']
+
+
+def kernel_args(par):
+    """Fill the optional inputs: a foul time per start type (FE, 1-d) becomes a one-point distribution (FE, FW 2-d),
+    one field-goal rebound delay (RT, an int) a one-point distribution (RT, WR), and both teams may foul."""
+    p = dict(par)
+    fe = np.asarray(p['FE'], np.int64)
+    if fe.ndim == 1:
+        p['FE'], p['FW'] = fe[:, None].copy(), np.ones((fe.shape[0], 1))
+    rt = np.atleast_1d(np.asarray(p['RT'], np.int64))
+    if 'WR' not in p:
+        p['WR'] = np.ones(rt.shape[0])
+    p['RT'] = rt
+    p['foul_lead'] = bool(p.get('foul_lead', True))
+    p['foul_other'] = bool(p.get('foul_other', True))
+    return p
 
 
 def solve(par):
-    out = _solve(*[par[k] for k in ORDER])
+    p = kernel_args(par)
+    out = _solve(*[p[k] for k in ORDER])
     return dict(zip(['V', 'NF', 'FL', 'BK', 'BT', 'F', 'FMK', 'FMS'], out))
 
 

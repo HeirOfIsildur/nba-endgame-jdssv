@@ -21,6 +21,12 @@
 		],
 		"{2\/5, 3\/5}"
 	],
+	"foulTimes":"{{{3}, {2}, {2}, {2}, {2}, {2}}, {{1}, {1}, {1}, {1}, {1}, {1}}}",
+	"fgReboundDelays":"{{2}, {1}}",
+	"foulLeadFoulOther":[
+		true,
+		true
+	],
 	"fittedRows":90,
 	"maxIdentityResidual":1.3877787807814457e-16,
 	"signAgreementAll":true

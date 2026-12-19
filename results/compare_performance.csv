@@ -1,0 +1,13 @@
+model,sample,n,brier,mean_pred,mean_obs
+estimated,2006-07 to 2025-26 (in sample),18372,0.062084,0.563932,0.541830
+league-average,2006-07 to 2025-26 (in sample),18372,0.063459,0.566942,0.541830
+lookup table (lead x 3-s bin),2006-07 to 2025-26 (in sample),18372,0.060938,0.541830,0.541830
+constant,2006-07 to 2025-26 (in sample),18372,0.195493,0.541830,0.541830
+estimated,odd seasons (held out),8959,0.058400,,
+league-average,odd seasons (held out),8959,0.059533,,
+lookup table (lead x 3-s bin),odd seasons (held out),8959,0.057700,,
+constant,odd seasons (held out),8959,0.197500,,
+estimated,even seasons (held out),9413,0.065700,,
+league-average,even seasons (held out),9413,0.067195,,
+lookup table (lead x 3-s bin),even seasons (held out),9413,0.065400,,
+constant,even seasons (held out),9413,0.193700,,

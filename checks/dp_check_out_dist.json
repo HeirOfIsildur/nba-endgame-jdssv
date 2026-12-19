@@ -1,0 +1,33 @@
+{
+	"wolframVersion":"15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+	"smallInstanceStates":3888,
+	"maxAbsDiffV":2.220446049250313e-16,
+	"ftStates":324,
+	"maxAbsDiffFT":2.220446049250313e-16,
+	"exampleV_NS_down3_BC":"2186852761092005015599712441266436631396800483863984527\/97656250000000000000000000000000000000000000000000000000",
+	"exampleV_N":0.022393372273582131360,
+	"breakEvenIdentity":"True",
+	"reducesWhenKeepEqual":"True",
+	"identitySymbols":"{KDM, KFT, LDM, LFT, MK, QS, RDMS, RFTS}",
+	"breakEvenFormula":"rho* = (q (mk - l_dm) + (1-q) (rho_ft (k_ft - l_dm) + (1-rho_ft) (l_ft - l_dm)))\/(k_dm - l_dm)",
+	"pPreSmallInstance":"3\/20",
+	"rtoRtdSmallInstance":[
+		[
+			2
+		],
+		[
+			1,
+			2
+		],
+		"{2\/5, 3\/5}"
+	],
+	"foulTimes":"{{{2, 3, 5}, {1, 3, 0}, {2, 4, 0}, {1, 2, 6}, {1, 3, 0}, {1, 3, 0}}, {{3\/10, 1\/2, 1\/5}, {1\/2, 1\/2, 0}, {3\/5, 2\/5, 0}, {1\/5, 3\/10, 1\/2}, {1\/2, 1\/2, 0}, {1\/2, 1\/2, 0}}}",
+	"fgReboundDelays":"{{1, 2, 4}, {1\/5, 1\/2, 3\/10}}",
+	"foulLeadFoulOther":[
+		true,
+		false
+	],
+	"fittedRows":90,
+	"maxIdentityResidual":1.3877787807814457e-16,
+	"signAgreementAll":true
+}

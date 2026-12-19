@@ -114,7 +114,7 @@ def fig_curves(P, B):
         hand = HAND[f'p{k}'] * (1 - HAND['tov'] - HAND['sfoul']) * eff
         if k == 2:
             hand = np.where(GRID > 2, hand, np.nan)
-        a_.plot(GRID, hand, color=INK, ls='--', lw=1, label='hand-set prototype')
+        a_.plot(GRID, hand, color=INK, ls='--', lw=1, label='league-average model')
         a_.set_title(f'({"ab"[j]}) P(made {k}): tied or down 1-3, Q4/OT', loc='left')
         a_.set_xlabel('seconds available at the start of the play')
         a_.set_xlim(0, 24)
@@ -152,7 +152,7 @@ def fig_inputs():
         a_.set_xlabel(xl)
         a_.grid(axis='y', visible=False)
     fig.legend(handles=[Line2D([], [], color=C_PRE, marker='o', lw=2, label='estimate, 95% bootstrap CI'),
-                        Line2D([], [], color=INK, marker='D', mfc='white', lw=0, label='hand-set prototype')],
+                        Line2D([], [], color=INK, marker='D', mfc='white', lw=0, label='league-average model')],
                loc='lower center', bbox_to_anchor=(0.5, 1.0), ncol=2, fontsize=6.5)
     save(fig, 'fig3_inputs')
 
@@ -334,12 +334,12 @@ def fig_breakeven(B):
         a_.axhline(t.loc['rho_dm', 'est'], color=INK2, lw=1)
         a_.text(0.2, t.loc['rho_dm', 'hi'] + 0.01, 'estimated deliberate-miss OREB', ha='left', color=INK2, fontsize=6.5)
         a_.axhline(HAND['oreb_ft'], color=INK2, lw=1, ls=':')
-        a_.text(11.9, HAND['oreb_ft'] - 0.015, 'hand-set OREB', ha='right', va='top', color=INK2, fontsize=6.5)
+        a_.text(11.9, HAND['oreb_ft'] - 0.015, 'league-average OREB', ha='right', va='top', color=INK2, fontsize=6.5)
         for a, col in ((0, C_PRE), (1, C_POST)):
             a_.plot(GRID, R[:, j, a, 0], color=col, ls=('-', '-.')[a], label=f'fitted, shooter {"without" if a == 0 else "with"} a timeout')
             if B is not None:
                 a_.fill_between(GRID, B['rstar_lo'][:, j, a, 0], B['rstar_hi'][:, j, a, 0], color=col, alpha=0.18, lw=0)
-        a_.plot(GRID, Rh[:, j, 0, 0], color=INK, lw=1, ls='--', label='hand-set model')
+        a_.plot(GRID, Rh[:, j, 0, 0], color=INK, lw=1, ls='--', label='league-average model')
         a_.set_xlim(0, 12)
         a_.set_ylim(0, 1)                                 # rho* outside [0, 1] (or undefined) is clipped
         for a in (0, 1):
@@ -364,7 +364,7 @@ def fig_gap(B):
         a_.plot(GRID, F_['foul'][:, 2, s, 0, 0], color=col, ls=('-', '-.')[s], label=lab)
         if B is not None:
             a_.fill_between(GRID, B['foul_lo'][:, 2, s, 0, 0], B['foul_hi'][:, 2, s, 0, 0], color=col, alpha=0.18, lw=0)
-    a_.plot(GRID, H_['foul'][:, 2, 0, 0, 0], color=INK, ls='--', lw=1, label='hand-set')
+    a_.plot(GRID, H_['foul'][:, 2, 0, 0, 0], color=INK, ls='--', lw=1, label='league-average')
     a_.axhline(0, color=AXC, lw=0.8)
     a_.set_title('(a) up 3: leader\'s gain from fouling (pp)', loc='left')
     a_.set_xlabel('seconds left')
@@ -376,7 +376,7 @@ def fig_gap(B):
         a_.plot(GRID, F_['ft'][:, j, a, 0], color=col, ls=('-', '-.')[a], label=lab)
         if B is not None:
             a_.fill_between(GRID, B['ft_lo'][:, j, a, 0], B['ft_hi'][:, j, a, 0], color=col, alpha=0.18, lw=0)
-    a_.plot(GRID, H_['ft'][:, j, 0, 0], color=INK, ls='--', lw=1, label='hand-set')
+    a_.plot(GRID, H_['ft'][:, j, 0, 0], color=INK, ls='--', lw=1, label='league-average')
     a_.axhline(0, color=AXC, lw=0.8)
     a_.set_xlim(0, 12)
     a_.set_title('(b) down 2, last FT: gain from missing (pp)', loc='left')
@@ -457,7 +457,7 @@ def fig_sensitivity():
                 a_.plot(GRID, Z[key][k], color=MUTED, lw=0.7, alpha=0.8)
         a_.plot(GRID, Z[key][labels.index('main estimate')], color=INK, lw=1.4, label='main estimate')
         hand = H['foul'][:, 2, 1, 0, 0] if key == 'foul' else H['ft'][:, FT_LEADS.index(-2), 0, 0]
-        a_.plot(GRID, hand, color=INK, ls='--', lw=1, label='hand-set')
+        a_.plot(GRID, hand, color=INK, ls='--', lw=1, label='league-average')
         a_.plot([], [], color=MUTED, lw=0.7, label=f'{len(labels) - 2 - nb} other variants')
         a_.axhline(0, color=AXC, lw=0.8)
         a_.set_xlim(0, tmax)

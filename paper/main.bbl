@@ -26,6 +26,13 @@ Efron, B. and Tibshirani, R.~J. (1993).
   \href{https://dx.doi.org/10.1201/9780429246593}{\ttfamily
   10.1201/9780429246593}.
 
+\bibitem[Filar and Vrieze, 1997]{FilarVrieze1997}
+Filar, J. and Vrieze, K. (1997).
+\newblock {\em Competitive {M}arkov Decision Processes}.
+\newblock Springer-Verlag, New York, DOI:
+  \href{https://dx.doi.org/10.1007/978-1-4612-4054-9}{\ttfamily
+  10.1007/978-1-4612-4054-9}.
+
 \bibitem[Gibbs et~al., 2022]{Gibbs2022}
 Gibbs, C.~P., Elmore, R., and Fosdick, B.~K. (2022).
 \newblock The causal effect of a timeout at stopping an opposing run in the
@@ -99,6 +106,14 @@ Owen, A.~B. and Eckles, D. (2012).
 \newblock {\em The Annals of Applied Statistics}, 6(3):895--927, DOI:
   \href{https://dx.doi.org/10.1214/12-AOAS547}{\ttfamily 10.1214/12-AOAS547}.
 
+\bibitem[Puterman, 1994]{Puterman1994}
+Puterman, M.~L. (1994).
+\newblock {\em Markov Decision Processes: Discrete Stochastic Dynamic
+  Programming}.
+\newblock John Wiley \& Sons, New York, DOI:
+  \href{https://dx.doi.org/10.1002/9780470316887}{\ttfamily
+  10.1002/9780470316887}.
+
 \bibitem[Romer, 2006]{Romer2006}
 Romer, D. (2006).
 \newblock Do firms maximize? {E}vidence from professional football.
@@ -129,8 +144,8 @@ Shapley, L.~S. (1953).
   \href{https://dx.doi.org/10.1073/pnas.39.10.1095}{\ttfamily
   10.1073/pnas.39.10.1095}.
 
-\bibitem[{shufinskiy}, 2026]{nbadata}
-{shufinskiy} (2026).
+\bibitem[{Shufinskiy}, 2026]{nbadata}
+{Shufinskiy} (2026).
 \newblock \pkg{nba\_data}: Play-by-play datasets of the {NBA}.
 \newblock GitHub repository, \url{https://github.com/shufinskiy/nba_data}.
 \newblock Accessed 31 October 2026.

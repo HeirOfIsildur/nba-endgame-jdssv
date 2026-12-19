@@ -1,0 +1,30 @@
+{
+ "foul_time_sd": {
+  "BC": 1.6556053731336746,
+  "FC": 1.5410850315422193,
+  "LIVE": 1.7045161471994188,
+  "OREB": 1.7365408336091717
+ },
+ "foul_time_n": {
+  "BC": 6318,
+  "FC": 4209,
+  "LIVE": 8006,
+  "OREB": 1059
+ },
+ "reb_delay_sd": 1.0782342445768314,
+ "reb_delay_n": 17171,
+ "foul_time_support_points": {
+  "BC": 61,
+  "FC": 61,
+  "LIVE": 61,
+  "OREB": 58
+ },
+ "sensitivity_rows_not_grouped": [
+  "deliberate-miss OREB at its lower 95% bound (0.35)",
+  "deliberate-miss OREB = ordinary (0.15)",
+  "3-FT risk at its lower bound (0.06)",
+  "3-FT risk at its upper bound (0.11)",
+  "OREB on missed FG at 0.40",
+  "deliberate-miss OREB: live rebounds only (0.34)"
+ ]
+}

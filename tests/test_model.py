@@ -190,3 +190,96 @@ def test_rebound_delay_distribution():
     want = sum(w * (rd * V[n - r, d, 3, 0, 0, 0, 0] + (1 - rd) * (1 - V[n - r, DM + 2, 2, 0, 0, 0, 0]))
                for r, w in zip(dd['RTD'], dd['WD']))
     assert np.isclose(S['FMS'][n, d, 0, 0, 0, 0], want)
+
+
+# ----------------------------------------------------------------------------- duration distributions, foul switch
+def _term(d):
+    return 1.0 if d > 0 else (0.0 if d < 0 else 0.5)
+
+
+def _shot_ref(S, par, n, d, s, a, b, ga, gb, k, tau):
+    """Value of a k-point shot after tau steps, written from Equation (1), with the terminal values at and after the
+    buzzer and the missed-FG value averaged over the rebound-delay distribution (RT, WR; no shot-clock states)."""
+    from nbaeg.dp import _ci
+    V, F = S['V'], S['F']
+    cs, t1, n2 = (1 if s >= 4 else s), tau - 1, n - tau
+    pm, px = (par['M2'][cs, t1], par['X2'][cs, t1]) if k == 2 else (par['M3'][cs, t1], par['X3'][cs, t1])
+    if n2 <= 0:
+        lost, mk, ms, sf = _term(d), _term(d + k), _term(d), F[k, 0, d + DM, a, b, ga, 0]
+    else:
+        lost = 1 - V[n2, _ci(-d), 2, b, a, gb, ga]
+        mk = 1 - V[n2, _ci(-(d + k)), 0, b, a, gb, ga]
+        sf = F[k, n2, d + DM, a, b, ga, 0]
+        th, eta, ms = par['th_fg'], par['eta_fg'], 0.0
+        for r, w in zip(np.atleast_1d(par['RT']), par.get('WR', [1.0])):
+            n3 = n2 - r
+            if n3 <= 0:
+                ms += w * _term(d)
+                continue
+            sc = 4 if n3 > par['SC'] else 1
+            keep = (1 - th) * V[n3, d + DM, 3, a, b, ga, gb] + th * V[n3, d + DM, sc, a, b, ga, gb]
+            lose = (1 - eta) * (1 - V[n3, _ci(-d), 2, b, a, gb, ga]) + eta * (1 - V[n3, _ci(-d), 0, b, a, gb, ga])
+            ms += w * (par['rho_fg'] * keep + (1 - par['rho_fg']) * lose)
+    return (par['p_tov'] + par['NONE'][cs, t1]) * lost + par['p_sf'] * sf + pm * mk + px * ms
+
+
+def test_fg_rebound_delay_distribution():
+    """A field-goal rebound-delay distribution averages the missed-shot value over its delays; the chosen shot's
+    value is the offence's play value."""
+    par = _par(RT=np.array([8, 12, 17], np.int64), WR=np.array([0.2, 0.5, 0.3]), th_fg=0.3, eta_fg=0.2)
+    S = solve(par)
+    checked = 0
+    for n, d, s in ((60, -3, 0), (45, -3, 1), (80, -2, 1), (90, -1, 2), (120, 0, 3)):
+        k, tau = S['BK'][n, d + DM, s, 0, 0, 0, 0], S['BT'][n, d + DM, s, 0, 0, 0, 0]
+        if k == 0:
+            continue
+        assert np.isclose(S['NF'][n, d + DM, s, 0, 0, 0, 0], _shot_ref(S, par, n, d, s, 0, 0, 0, 0, k, tau))
+        checked += 1
+    assert checked >= 3
+    # a one-point distribution is the fixed delay
+    one = solve(_par(RT=np.array([10], np.int64), WR=np.array([1.0])))
+    assert np.array_equal(one['V'], solve(params_hand())['V'])
+
+
+def test_foul_time_distribution():
+    """With foul times drawn from a distribution, the foul value is the weighted average over the foul times of the
+    fixed-time value, a foul that would arrive after the buzzer leaving the offence's play value."""
+    from nbaeg.dp import NS_
+    beta = 0.3
+    e, w = np.array([12, 20, 26], np.int64), np.array([0.3, 0.5, 0.2])
+    par = _par(p_pre=beta, FE=np.tile(e, (NS_, 1)), FW=np.tile(w, (NS_, 1)))
+    S = solve(par)
+    F = S['F']
+    for n, d, s in ((60, -3, 0), (45, -3, 1), (24, -3, 1), (22, -2, 2), (15, -1, 0)):
+        a = b = ga = gb = 0
+        nf_play = S['NF'][n, d + DM, s, a, b, ga, gb]
+        p3 = par['p_sf3'] if d <= -3 else 0.0
+        want, hit = 0.0, False
+        for ek, wk in zip(e, w):
+            nf = n - ek
+            if nf <= 0:
+                want += wk * nf_play
+                continue
+            hit = True
+            phi = (1 - p3) * F[2, nf, d + DM, a, b, ga, 0] + p3 * F[3, nf, d + DM, a, b, ga, 0]
+            early = max([_shot_ref(S, par, n, d, s, a, b, ga, gb, k, tau) for tau in range(1, min(ek, n + 1))
+                         for k in (2, 3) if k == 3 or par['ALLOW2'][1 if s >= 4 else s, tau - 1]] or [-1.0])
+            want += wk * ((1 - beta) * phi + beta * max(phi, early))
+        fl = S['FL'][n, d + DM, s, a, b, ga, gb]
+        assert (np.isclose(fl, want) if hit else np.isnan(fl))
+    # a one-point distribution is the fixed foul time
+    fe = params_hand()['FE']
+    one = solve(_par(FE=fe[:, None].copy(), FW=np.ones((NS_, 1))))
+    assert np.array_equal(one['V'], solve(params_hand())['V'])
+
+
+def test_foul_switch():
+    """foul_lead=False removes the defence's foul exactly where the defence leads (the offence trails)."""
+    base = solve(params_hand())
+    S = solve(_par(foul_lead=False))
+    assert np.isnan(S['FL'][1:, :DM]).all()                   # offence trails: the leading defence cannot foul
+    assert np.isfinite(S['FL'][1:, DM:]).any()                # level or behind: it still can
+    both = solve(_par(foul_lead=True, foul_other=True))
+    assert np.array_equal(both['V'], base['V'])
+    none = solve(_par(foul_lead=False, foul_other=False))
+    assert np.isnan(none['FL']).all()

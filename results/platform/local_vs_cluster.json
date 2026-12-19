@@ -4,22 +4,22 @@
  "replicates": [
   {
    "replicate": 0,
-   "fingerprint_local": "0997465db379f140",
-   "fingerprint_deposited": "0997465db379f140",
+   "fingerprint_local": "e2a5e198f78188ce",
+   "fingerprint_deposited": "e2a5e198f78188ce",
    "max_abs_diff": 3.304023721284466e-13
   },
   {
    "replicate": 517,
-   "fingerprint_local": "0997465db379f140",
-   "fingerprint_deposited": "0997465db379f140",
-   "max_abs_diff": 4.671818487622659e-13
+   "fingerprint_local": "e2a5e198f78188ce",
+   "fingerprint_deposited": "e2a5e198f78188ce",
+   "max_abs_diff": 3.6060043839825084e-13
   },
   {
    "replicate": 999,
-   "fingerprint_local": "0997465db379f140",
-   "fingerprint_deposited": "0997465db379f140",
-   "max_abs_diff": 2.220446049250313e-13
+   "fingerprint_local": "e2a5e198f78188ce",
+   "fingerprint_deposited": "e2a5e198f78188ce",
+   "max_abs_diff": 2.2026824808563106e-13
   }
  ],
- "max_abs_diff": 4.671818487622659e-13
+ "max_abs_diff": 3.6060043839825084e-13
 }

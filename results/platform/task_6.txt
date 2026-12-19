@@ -1,5 +1,5 @@
-host=c10t40.hpc.troja.mff.cuni.cz job=38351875 task=6 cores=8
-Model name:                              Intel(R) Xeon(R) CPU E5-2640 v3 @ 2.60GHz
+host=auuk-a2-13.hpc.troja.mff.cuni.cz job=40756253 task=6 cores=8
+Model name:                              AMD EPYC 7543 32-Core Processor
 Rocky Linux release 9.2 (Blue Onyx)
-commit=5ac039de64eb176ca716c5e63605d563351d5d94
+commit=fda9d90038148b594abdd18362b944ff7ba947e9
 3.13.11 2.5.4 3.0.6 0.15.0 0.68.0

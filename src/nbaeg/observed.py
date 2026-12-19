@@ -35,27 +35,31 @@ def rate_rows(df, keys, y, bins, tcol):
     return pd.DataFrame(rows)
 
 
-def main():
-    P, F = load()
-    Q = P[(P.period == 4) & (P.t0 <= 24) & (P.action != 'other')].copy()
-    Q['era'] = era(Q.season)
-    # the leader's deliberate foul
-    # match the displayed states: leader without a foul to give; s = 0 is a dead-ball backcourt inbound
-    # (after a made basket or free throw) with no trailer timeout, s = 1 a frontcourt inbound after one
-    # (a) s = 0: dead-ball backcourt inbound, the trailer has no timeout left; (b) s = 1: the trailer calls its
-    # last timeout and inbounds in the frontcourt. Timeout-dependent, so from 2006-07; pooled over the leader's
-    # own timeouts (too few phases with none left before 2017-18)
+def leader_phases(Q):
+    """The leader's foul decision in the states of the foul map, from Q4 phases with <= 24 s left (Q has `era`).
+
+    Leader without a foul to give; s = 0: dead-ball backcourt inbound (after a made basket or free throw) of a
+    trailer with no timeout left; s = 1: the trailer calls its last timeout and inbounds in the frontcourt.
+    Timeout-dependent, so from 2006-07; pooled over the leader's own timeouts (too few phases with none left before
+    2017-18). Deliberate = a non-shooting foul or side-out within 3 s of the decision point (the intentional-foul
+    window; later fouls in the possession are mostly incidental)."""
     L = Q[Q.lead0.isin([-1, -2, -3]) & (Q.start != 'oreb') & (Q.ftg_D == 0) & (Q.season >= 2006)].copy()
     L['s'] = (L.to_O > 0).astype(int)
     L = L[((L.s == 0) & L.start.isin(['fg', 'ft']) & (L.tol_O == 0)) | ((L.s == 1) & (L.tol_O == 1))]
     L['t_dec'] = np.where(L.s == 1, L.t_to_O, L.t0)
-    # deliberate = a non-shooting foul or side-out within 3 s of the decision point (the intentional-foul
-    # window; later fouls in the possession are mostly incidental)
     t_foul = np.where(L.sideouts > 0, L.t_side, np.where((L.action == 'foul') & ~L.foul_type.isin(SHOOTING), L.t_act, np.nan))
     el = L.t_dec - t_foul
     L['fouled'] = ((el >= 0) & (el <= 3)).astype(int)
     L['lead'] = -L.lead0
     L['won'] = 1 - L.O_won                      # the leader won the game (after OT if any)
+    return L
+
+
+def main():
+    P, F = load()
+    Q = P[(P.period == 4) & (P.t0 <= 24) & (P.action != 'other')].copy()
+    Q['era'] = era(Q.season)
+    L = leader_phases(Q)
     rate_rows(L, ['era', 'lead', 's'], 'fouled', TB, 't_dec').to_csv(RES / 'obs_foul.csv', index=False)
     # the last free throw
     # timeout-dependent: seasons from 2006-07 (Section 2.3); pooled over the opponent's timeouts (too few
