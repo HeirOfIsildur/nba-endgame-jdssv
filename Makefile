@@ -1,6 +1,6 @@
 # Reproduce every number and figure from a clean clone.
 #   make env     create .venv from requirements-lock.txt (needs uv)
-#   make all     download -> build -> possessions -> estimate -> maps -> observed -> boot -> figures -> headline
+#   make all     download -> build -> possessions -> estimate -> maps -> observed -> boot -> sensitivity -> revision -> palette -> figures -> headline
 #   make check   Mathematica exact re-solve + break-even identity (needs wolframscript)
 PY ?= .venv/bin/python
 B ?= 1000
@@ -37,6 +37,7 @@ check:
 	$(PY) -m nbaeg.checks
 	wolframscript -file checks/dp_check.wl
 	wolframscript -file checks/dp_check.wl dist
+	wolframscript -file checks/revision_check.wl
 test:
 	$(PY) -m pytest -q tests
 paper:

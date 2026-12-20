@@ -15,11 +15,12 @@ the kind Annis and Kenter use; the estimated model is the main analysis. Outputs
                            availability (league-average make and miss probabilities per attempt, rescaled to the
                            game's attempt mass), deliberate-miss rebound rate, foul times (the other inputs estimated)
   compare_worked.csv       the worked example, S1 at 3 s: branches, probabilities and continuation values
-  compare_performance.csv  squared error (Brier score) on the 18,372 Q4 phases from 2006-07 used in Section 7 and on
+  compare_performance.csv  mean squared error on the 18,372 Q4 phases from 2006-07 used in Section 7 and on
                            held-out seasons: estimated and league-average models, lookup table, constant
   compare_actions.csv      action-level calibration: leaders up 3 who fouled at once or defended (phases), predicted
                            (estimated and league-average models) against observed win rates, with game-clustered
                            bootstrap intervals for the observed rate and for observed minus predicted
+  compare_actions_holdout.csv  opposite-parity fits, paired squared errors and fixed-prediction cluster intervals
 usage: python -m nbaeg.compare
 """
 import json
@@ -31,7 +32,7 @@ from .dp import DM, NS_, ix, params_fitted, params_hand, solve
 from .estimate import GRID, RES, load
 from .maps import FT_LEADS, summarize
 from .observed import era, leader_phases
-from .sensitivity import outcome_frame, predict
+from .sensitivity import outcome_frame, predict, season_folds
 
 TIMES = (3.0, 5.0, 8.0, 12.0, 18.0)
 SNAME = {0: 'BC', 1: 'FC'}
@@ -65,6 +66,8 @@ def annis_table(sc, par):
     add('+ free-throw percentage = estimated q', x)
     x = dict(x, pOR_fg=sc['rho_fg'], pDR=1 - sc['rho_fg'])
     add('+ rebound after a missed three = estimated rho_FG (no foul on the rebound)', x)
+    add('alternative: keep 0.15 foul risk on the rebound, split the other 0.85 by estimated rho_FG',
+        dict(x, pOR_fg=0.85 * sc['rho_fg'], pDR=0.85 * (1 - sc['rho_fg'])))
     # Annis has no clock: plug in the estimated outcome of a backcourt possession that uses all t seconds
     for t in (3.0, 5.0, 8.0):
         i = ix(t) - 1
@@ -289,28 +292,42 @@ def performance(P):
     return pd.DataFrame(rows)
 
 
-def actions(P, B=2000, seed=2027):
-    """Leaders up 3 (no foul to give) at the start of the trailer's phase (backcourt inbound without a trailer timeout,
-    or frontcourt inbound after the trailer's last timeout), 2006-07 on, by what the leader did in the first 3 s
-    (`observed.leader_phases`: a non-shooting foul or side-out within 3 s = fouled, otherwise defended): the mean
-    predicted win probability of the leader for the action taken, against the observed result (overtime = 1/2). The
-    unit is the phase; phases where either model has no value for the action taken (a foul that cannot arrive before
-    the buzzer) are dropped, so both models are scored on the same phases. Intervals are 95% game-clustered bootstrap
-    percentile intervals (Poisson(1) weights per game) for the observed mean and for observed minus predicted."""
+def action_prediction(L, par):
+    """Leader win probability conditional on the proxy action. Infeasible fouls have no prediction."""
+    n = np.clip(np.round(L.t_dec / 0.1).astype(int), 1, ix(24)).values
+    b = np.minimum(L.tol_D, 2).values
+    ga = L.ftg_O.values
+    s = L.s.values
+    S = solve(par)
+    nf = 1 - S['NF'][n, DM - 3, s, 0, b, ga, 0]
+    fl = 1 - S['FL'][n, DM - 3, s, 0, b, ga, 0]
+    return np.where(L.fouled == 1, fl, nf)
+
+
+def action_predictions(P, F, held_out):
+    """Use a common sample within each comparison, with no full-sample filtering of held-out games."""
     Q = P[(P.period == 4) & (P.t0 <= 24) & (P.action != 'other')].copy()
     Q['era'] = era(Q.season)
     L = leader_phases(Q)
     L = L[(L.lead == 3) & (L.t_dec >= 0.1)].copy()
     L['won_ot'] = np.where(L.ot_after == 1, 0.5, 1 - L.O_won)
-    n = np.clip(np.round(L.t_dec / 0.1).astype(int), 1, ix(24)).values
-    b = np.minimum(L.tol_D, 2).values
-    ga = L.ftg_O.values
-    s = L.s.values
-    for name, par in (('estimated', params_fitted()), ('league-average', params_hand())):
-        S = solve(par)
-        nf = 1 - S['NF'][n, DM - 3, s, 0, b, ga, 0]
-        fl = 1 - S['FL'][n, DM - 3, s, 0, b, ga, 0]
-        L[f'pred_{name}'] = np.where(L.fouled == 1, fl, nf)
+    L['pred_league-average'] = action_prediction(L, params_hand())
+    if held_out:
+        parts = []
+        for train, test, par in season_folds(P, F):
+            fold = L[L.season.isin(test)].copy()
+            assert not fold.season.isin(train).any()
+            fold['pred_estimated'] = action_prediction(fold, par)
+            parts.append(fold)
+        L = pd.concat(parts, verify_integrity=True).loc[L.index]
+    else:
+        L['pred_estimated'] = action_prediction(L, params_fitted())
+    return L
+
+
+def actions(P, F, held_out=False, B=2000, seed=2027):
+    """Cluster by game, pairing the two predictions on each phase. Predictions stay fixed in resampling."""
+    L = action_predictions(P, F, held_out)
     n_all = len(L)
     L = L[L['pred_estimated'].notna() & L['pred_league-average'].notna()].copy()
     L['tb'] = pd.cut(L.t_dec, [0, 6, 12, 24])
@@ -333,20 +350,28 @@ def actions(P, B=2000, seed=2027):
                 bd = (w @ (h.won_ot.values - pr)) / w.sum(1)
                 r[f'diff_{k2}'] = h.won_ot.mean() - pr.mean()
                 r[f'diff_{k2}_lo'], r[f'diff_{k2}_hi'] = np.percentile(bd, [2.5, 97.5])
+            obs = h.won_ot.to_numpy()
+            est = (h.pred_estimated.to_numpy() - obs) ** 2
+            fixed = (h['pred_league-average'].to_numpy() - obs) ** 2
+            r.update(mse_estimated=est.mean(), mse_league_average=fixed.mean(),
+                     mse_difference=(est - fixed).mean())
+            paired = (w @ (est - fixed)) / w.sum(1)
+            r['mse_difference_lo'], r['mse_difference_hi'] = np.percentile(paired, [2.5, 97.5])
             rows.append(r)
-    print(f'actions: {n_all} phases, {n_all - len(L)} dropped (no model value for the action taken)')
+    print(f'actions ({held_out=}): {n_all} phases, {n_all - len(L)} dropped (no model value for the action taken)')
     return pd.DataFrame(rows), L
 
 
 def main():
     sc = json.load(open(RES / 'params_fitted.json'))
-    P, _ = load()
+    P, F = load()
     par = params_fitted()
     out = dict(annis=annis_table(sc, par), scenarios=scenarios(sc), option=option_value(), option_max=option_scan(),
                factorial=factorial(), worked=worked(), performance=performance(P))
-    out['actions'], _ = actions(P)
+    out['actions'], _ = actions(P, F)
+    out['actions_holdout'], _ = actions(P, F, held_out=True)
     for k, df in out.items():
-        df.to_csv(RES / f'compare_{k}.csv', index=False, float_format='%.6f')
+        df.to_csv(RES / f'compare_{k}.csv', index=False, float_format='%.9f' if k == 'actions_holdout' else '%.6f')
         print(f'== {k}')
         print(df.round(4).to_string(index=False))
 

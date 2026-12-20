@@ -19,12 +19,51 @@
   "LIVE": 61,
   "OREB": 58
  },
+ "uncertainty_groups": {
+  "unidentified parameter": [
+   "deliberate-miss OREB mixture-corrected (0.55)",
+   "offence beats a committed foul with probability 0.1",
+   "offence beats a committed foul with probability 0.2",
+   "offence always beats a committed foul (probability 1, an extreme)",
+   "FG% from forced shots only (identification)",
+   "FG% by time used, all shots (identification)"
+  ],
+  "transport": [
+   "score-neutral shot curves (no pressure shift)",
+   "deliberate-miss OREB from down-3 trips only (0.29)",
+   "all inputs from 2000-01 to 2016-17 only",
+   "all inputs from 2017-18 to 2025-26 only"
+  ],
+  "modelling choice": [
+   "fouls take 0.5 s longer",
+   "fouls take 0.5 s less",
+   "two-point threshold 15%",
+   "two-point threshold 35%",
+   "no shot-clock reset after OREB",
+   "deliberate-miss OREB: live rebounds only (0.34)",
+   "FT team rebounds (both teams) as live rebounds",
+   "one FT rebound time for all misses, the deliberate one (0.69 s)",
+   "one FT rebound time for all misses, the ordinary one (1.08 s)",
+   "rebound curves include team-rebound starts; FG team rebounds live (previous treatment)",
+   "deliberate-miss FT rebound delay: empirical distribution of the proxy",
+   "deliberate-miss FT rebound delay: distribution of ordinary misses (not clock-selected)",
+   "grid 0.2 s",
+   "grid 0.5 s",
+   "foul time: empirical distribution by start type",
+   "field-goal rebound delay: empirical distribution",
+   "both distributions",
+   "fouls take 0.5 s longer (fixed)",
+   "fouls take 0.5 s less (fixed)",
+   "field-goal rebound 0.5 s later (fixed)",
+   "field-goal rebound 0.5 s sooner (fixed)",
+   "timeout from a live ball takes 0.3 s longer (fixed)"
+  ]
+ },
  "sensitivity_rows_not_grouped": [
   "deliberate-miss OREB at its lower 95% bound (0.35)",
   "deliberate-miss OREB = ordinary (0.15)",
   "3-FT risk at its lower bound (0.06)",
   "3-FT risk at its upper bound (0.11)",
-  "OREB on missed FG at 0.40",
-  "deliberate-miss OREB: live rebounds only (0.34)"
+  "OREB on missed FG at 0.40"
  ]
 }

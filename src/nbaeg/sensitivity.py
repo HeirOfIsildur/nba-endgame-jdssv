@@ -155,20 +155,25 @@ def predict(V, Q):
     return V[n, (DM + Q.lead0).astype(int), Q.s, np.minimum(Q.tol_O, 2), np.minimum(Q.tol_D, 2), Q.ftg_O, Q.ftg_D]
 
 
+def season_folds(P, F):
+    """Refit on all seasons of one parity. Timeout-dependent evaluation starts in 2006-07."""
+    seasons = np.arange(2006, 2026)
+    for parity in (0, 1):
+        train = seasons[seasons % 2 == parity]
+        test = seasons[seasons % 2 != parity]
+        sc, cv = estimate(P[P.season % 2 == parity], F[F.season % 2 == parity])
+        yield train, test, params_fitted(sc, cv)
+
+
 def calib_holdout(P, F):
     rows = []
-    seasons = np.arange(2006, 2026)
-    for train_par in (0, 1):
-        train_all = np.arange(2000, 2026)[np.arange(2000, 2026) % 2 == train_par]
-        train = seasons[seasons % 2 == train_par]
-        test = seasons[seasons % 2 != train_par]
-        sc, cv = estimate(P[P.season.isin(train_all)], F[F.season.isin(train_all)])
-        V = solve(params_fitted(sc, cv))['V']
+    for train, test, par in season_folds(P, F):
+        V = solve(par)['V']
         Qtr, Qte = outcome_frame(P, train), outcome_frame(P, test)
         Qte['pred'] = predict(V, Qte)
         table = Qtr.groupby(['lead0', 'tb'], observed=True).won.mean()
         Qte['table'] = [table.get((l, b), Qtr.won.mean()) for l, b in zip(Qte.lead0, Qte.tb)]
-        rows.append(dict(train='even seasons' if train_par == 0 else 'odd seasons', n_test=len(Qte),
+        rows.append(dict(train='even seasons' if train[0] % 2 == 0 else 'odd seasons', n_test=len(Qte),
                          brier_model=np.mean((Qte.pred - Qte.won) ** 2),
                          brier_table=np.mean((Qte.table - Qte.won) ** 2),
                          brier_const=np.mean((Qtr.won.mean() - Qte.won) ** 2),

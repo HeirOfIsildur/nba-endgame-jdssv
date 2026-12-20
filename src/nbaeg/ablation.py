@@ -115,7 +115,9 @@ def band_cells(m, boot, ref):
         out[f'{name}_cells'] = int(ok.sum())
         out[f'{name}_outside_band'] = float(np.mean((v[ok] < lo[ok] - 1e-9) | (v[ok] > hi[ok] + 1e-9)))
         big = ok & (np.abs(v) > 0.25) & (np.abs(r) > 0.25)
-        out[f'{name}_sign_change'] = float(np.sum(big & (np.sign(v) != np.sign(r))) / ok.sum())
+        out[f'{name}_filtered_cells'] = int(big.sum())
+        out[f'{name}_filtered_flips'] = int(np.sum(big & (v * r < 0)))
+        out[f'{name}_sign_change'] = out[f'{name}_filtered_flips'] / big.sum() if big.any() else np.nan
     return out
 
 
@@ -204,8 +206,10 @@ def grid_table(sc, cv):
         big = [k for k in common if abs(mm[k]) > 0.25 and abs(base[k]) > 0.25]
         flips = sorted(k for k in big if np.sign(mm[k]) != np.sign(base[k]))
         r['cells_common'] = len(common)
+        r['strict_flips'] = sum(mm[k] * base[k] < 0 for k in common)
+        r['filtered_cells'] = len(big)
         r['sign_changes'] = len(flips)
-        r['sign_change_share'] = len(flips) / len(common)
+        r['sign_change_share'] = len(flips) / len(big) if big else np.nan
         fl = [k for k in flips if k[0] == 'foul']
         r['first_foul_flip'] = (f'up {fl[0][1]}, {"BC" if fl[0][2] == 0 else "FC"}, {fl[0][3] / 10:.1f} s: '
                                 f'{base[fl[0]]:+.2f} -> {mm[fl[0]]:+.2f}') if fl else ''
@@ -277,6 +281,7 @@ GROUPS = {
     'unidentified parameter': ['beats a committed foul', 'identification', 'mixture-corrected'],
     'transport': ['2000-01 to 2016-17 only', '2017-18 to 2025-26 only', 'down-3 trips only', 'score-neutral'],
     'modelling choice': ['fouls take 0.5 s', 'two-point threshold', 'no shot-clock reset', 'as live rebounds',
+                         'live rebounds only',
                          'previous treatment', 'FT rebound delay', 'one FT rebound time'],
 }
 SENS_COLS = {'up3_BC_3': 'foul_up3_BC_3', 'up3_FC_3': 'foul_up3_FC_3', 'miss_down2_2': 'ft_down2_2',
@@ -313,7 +318,9 @@ def uncertainty_table(boot, grid, dur):
     for pats in GROUPS.values():
         used |= {v for v in sens.variant if any(p in v for p in pats)}
     rest = [v for v in sens.variant[1:] if v not in used]
-    return pd.DataFrame(rows), rest
+    groups = {g: [v for v in sens.variant if any(p in v for p in pats)] for g, pats in GROUPS.items()}
+    groups['modelling choice'] += ['grid 0.2 s', 'grid 0.5 s'] + dur.variant.iloc[1:].tolist()
+    return pd.DataFrame(rows), rest, groups
 
 
 def main():
@@ -325,13 +332,13 @@ def main():
     cur = curve_ablation(P, sc, cv, boot)
     grid = grid_table(sc, cv)
     dur, summ = durations_table(P, sc, cv)
-    unc, rest = uncertainty_table(boot, grid, dur)
+    unc, rest, groups = uncertainty_table(boot, grid, dur)
     for k, df in (('ablation_curves', cur), ('ablation_grid', grid), ('ablation_durations', dur),
                   ('uncertainty_sources', unc)):
         df.to_csv(RES / f'{k}.csv', index=False, float_format='%.4f')
         print(f'== {k}')
         print(df.round(3).to_string(index=False))
-    json.dump(dict(summ, sensitivity_rows_not_grouped=rest), open(RES / 'ablation_notes.json', 'w'), indent=1)
+    json.dump(dict(summ, uncertainty_groups=groups, sensitivity_rows_not_grouped=rest), open(RES / 'ablation_notes.json', 'w'), indent=1)
     print(json.dumps(summ, indent=1))
     print('sensitivity rows not in the uncertainty groups (sampling bounds or input definitions):', rest)
 

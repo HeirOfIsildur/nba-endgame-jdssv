@@ -397,7 +397,7 @@ def fig_calib():
                    marker=MK_ERA[e])
     a_.set_xlabel('model win probability (team with the ball)')
     a_.set_ylabel('observed (overtime counted as 1/2)')
-    a_.set_title(f'Q4, ≤ 24 s, lead −3..3, n = {int(s["n"]):,}\nBrier {s["brier"]:.3f} (constant {s["brier_const"]:.3f})',
+    a_.set_title(f'Q4, ≤ 24 s, lead −3..3, n = {int(s["n"]):,}\nMean squared error {s["brier"]:.3f} (constant {s["brier_const"]:.3f})',
                  loc='left')
     a_.legend(loc='upper left')
     save(fig, 'fig8_calibration')
