@@ -86,14 +86,13 @@ in the state, a 0.1-second grid), solve it exactly and propagate sampling uncert
 (Figure~\ref{fig:pipeline}). With three seconds left and no timeouts or fouls to give, the all-season game favours defending a three-point lead after a backcourt inbound and fouling after a frontcourt one. We use a timeout as a proxy for a frontcourt restart. The backcourt recommendation reverses with recent inputs or a longer foul time. We test which inputs produce this difference and compare predictions with outcomes by action on held-out seasons (Section~\ref{sec:compare}). The recommendations are optimal within the model and its action space
 (Section~\ref{sec:model}), not necessarily among all feasible strategies.
 
-Section~\ref{sec:data} parses the play-by-play data into possession phases with the full end-game state.
-Section~\ref{sec:model} writes the end game as a zero-sum stochastic game \citep{Shapley1953}, explains how backward
-induction \citep{Bellman1957} solves it exactly and works through an example. Section~\ref{sec:estimation} estimates the inputs and, by a game-clustered bootstrap, their sampling uncertainty. Section~\ref{sec:maps} designs decision maps, which hatch the cells where the bootstrap band includes zero
-and overlay observed coach behaviour before and after the 2017-18 cap on late timeouts \citep{Gibbs2022}, in
-the tradition of \citet{Romer2006}. Section~\ref{sec:results} applies them to fouling up three, the deliberate miss and
-the value of a timeout; Section~\ref{sec:compare} compares the model with Annis, Kenter and McFarlane;
-Section~\ref{sec:ablation} asks what the shot curves, the grid and the durations change and separates sources of
-uncertainty; Section~\ref{sec:checks} reports checks, and Section~\ref{sec:discussion} limitations.
+Sections~\ref{sec:data}--\ref{sec:estimation} show how we reconstruct possessions, solve the zero-sum game
+\citep{Shapley1953} by backward induction \citep{Bellman1957} and estimate its inputs.
+Following \citet{Romer2006}, we compare the recommended actions with coaches' decisions before and after the
+2017-18 timeout cap \citep{Gibbs2022}. The maps in Sections~\ref{sec:maps}--\ref{sec:results} hatch cells
+where the bootstrap band includes zero. We then compare our results with earlier studies, test their
+sensitivity to model assumptions (Sections~\ref{sec:compare}--\ref{sec:ablation}) and discuss model
+checks and limitations (Sections~\ref{sec:checks}--\ref{sec:discussion}).
 
 \begin{figure}[tbp]
 \centering
@@ -182,6 +181,7 @@ the anomaly and ends at the cap. Estimation does not read the counters (frontcou
 timeout event), so the curves, inputs and maps use all seasons.
 
 %% ============================================================================
+\newpage
 \section{The end-game model} \label{sec:model}
 
 \subsection{The game in words} \label{sec:words}
@@ -558,11 +558,26 @@ Fouled, all & 143 & 0.930 (0.892, 0.965) & 0.901 / 0.930\\
 
 \subsection{Rushed-shot curves} \label{sec:ablcurves}
 
-Table~\ref{tab:ablation}a re-solves the full game with one feature of the curves taken out at a time; the last column is
-the share of foul-map cells (trailer down 1--3, both start types) that leave the full model's 90\% band. A single curve
-for all start types, refitted on the pooled sample, removes the split between backcourt and frontcourt inbounds up three,
-lowers the value of the deliberate miss at 5 seconds from 5.1 to 3.0 points and moves 60\% of 1{,}326 foul margins outside the band. Among 1{,}190 cells where both absolute margins exceed 0.25 points, 314 change sign. Constant curves restore the league-average recommendation to foul at 3 seconds. The curves also set the timing: with 12 seconds left a trailer down three uses all 12 seconds after a backcourt inbound but shoots after 9.4 seconds after a frontcourt one, and with one curve for all start types it uses all 12 in both. The value of a timeout has two sources, the start-type curves and the two-point rule of Section~\ref{sec:estimation}: either alone gives it (5.6 points with one rule for all start types, 16.4 with one curve, when a timeout mainly makes a two available), and with one curve and one rule it vanishes. Near the buzzer the rule, not the curves, sets the shot type: in every variant that keeps it, a trailer down one switches from a three to a two at the rule's thresholds. The curves are thus an essential part of the optimisation, not only of descriptive interest, mainly in the
-last six seconds, where they differ by start type (Figure~\ref{fig:curves}).
+With 3 seconds left and a three-point lead, the full model favours fouling only after a frontcourt
+inbound. When we fit one shot curve across all start types, the model favours fouling after either
+inbound (Table~\ref{tab:ablation}a). Holding shot probabilities constant over time also restores the league-average recommendation to foul.
+For a team down two with 5 seconds left, pooling the curves reduces the gain from deliberately
+missing the last free throw from 5.1 to 3.0 points.
+
+Across both inbound types and leads of 1--3 points, pooling moves 60\% of the 1{,}326 foul margins
+outside the full model's 90\% bootstrap band. Among the 1{,}190 cells where both absolute margins
+exceed 0.25 points, 314 change sign.
+
+The curves differ by start type in the last six seconds (Figure~\ref{fig:curves}). To see how this
+affects shot timing, consider a team down three with 12 seconds left. It uses all 12 seconds after a
+backcourt inbound but shoots 9.4 seconds into the play after a frontcourt inbound. With the pooled
+curve it waits until the buzzer in both cases.
+
+In the model, advancing the ball with a timeout changes the shot probabilities and can make a two
+available. For a team down one, the maximum gain from holding a timeout is 5.6 points if we use a
+common two-point rule and 16.4 points if we pool only the shot curves. Pooling both removes the gain.
+In every variant that retains the original rule, a team down one switches from a three to a two at
+the thresholds in Section~\ref{sec:curves}.
 
 \begin{table}[t]
 \centering
