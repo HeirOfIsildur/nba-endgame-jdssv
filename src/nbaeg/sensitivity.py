@@ -144,7 +144,11 @@ def ident_check(C, B=1000, seed=2027):
 def outcome_frame(P, seasons):
     Q = P[(P.period == 4) & (P.t0 <= 24) & (P.t0 >= 0.1) & (P.action != 'other') & P.lead0.between(-3, 3)
           & P.season.isin(seasons)].copy()
+    # Initial state before any timeout. Team rebounds restart with an inbound (Appendix B).
     Q['s'] = Q.start.map({'fg': 0, 'ft': 0, 'dreb': 2, 'tov': 2, 'oreb': 3})
+    Q.loc[Q.reb_team & Q.start.eq('dreb'), 's'] = 0
+    kept = Q.reb_team & Q.start.eq('oreb')
+    Q.loc[kept, 's'] = np.where(Q.loc[kept, 't0'] > 14, 4, 1)
     Q['won'] = np.where(Q.ot_after == 1, 0.5, Q.O_won)
     Q['tb'] = pd.cut(Q.t0, np.arange(0, 25, 3))
     return Q
@@ -259,7 +263,7 @@ def main():
     rb.to_csv(RES / 'rho_dm_bins.csv', index=False, float_format='%.3f')
     print(rb.round(3).to_string(index=False))
     cal = calib_holdout(P, F)
-    cal.to_csv(RES / 'calib_holdout.csv', index=False, float_format='%.4f')
+    cal.to_csv(RES / 'calib_holdout.csv', index=False, float_format='%.9f')
     print(tab.round(2).to_string(index=False))
     print(cal.round(4).to_string(index=False))
 

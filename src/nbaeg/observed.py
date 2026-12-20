@@ -14,7 +14,8 @@ usage: python -m nbaeg.observed
 import numpy as np
 import pandas as pd
 
-from .dp import DM, ix, params_fitted, solve
+from .dp import params_fitted, solve
+from .sensitivity import outcome_frame, predict
 from .estimate import RES, SHOOTING, load, wilson
 
 TB = [0, 3, 6, 9, 12, 16, 20, 24]
@@ -83,12 +84,9 @@ def main():
     rate_rows(T, ['era', 'lead'], 'three', TB, 't_act').to_csv(RES / 'obs_shot.csv', index=False)
     # calibration of the fitted game: predicted win probability of the team with the ball vs the outcome
     V = solve(params_fitted())['V']
-    C = Q[Q.lead0.between(-3, 3) & (Q.t0 >= 0.1) & (Q.season >= 2006)].copy()   # timeout states from 2006-07
-    C['s'] = C.start.map({'fg': 0, 'ft': 0, 'dreb': 2, 'tov': 2, 'oreb': 3})
-    n = np.clip(np.round(C.t0 / 0.1).astype(int), 1, ix(24))
-    C['pred'] = V[n, (DM + C.lead0).astype(int), C.s, np.minimum(C.tol_O, 2), np.minimum(C.tol_D, 2),
-                  C.ftg_O, C.ftg_D]
-    C['won'] = np.where(C.ot_after == 1, 0.5, C.O_won)    # OT valued at 1/2, as in the model
+    C = outcome_frame(P, np.arange(2006, 2026))
+    C['era'] = era(C.season)
+    C['pred'] = predict(V, C)
     C['pb'] = pd.cut(C.pred, np.linspace(0, 1, 11))
     cal = C.groupby(['era', 'pb'], observed=True).agg(n=('won', 'size'), pred=('pred', 'mean'),
                                                       obs=('won', 'mean')).reset_index()

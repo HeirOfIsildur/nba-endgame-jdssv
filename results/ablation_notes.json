@@ -1,4 +1,34 @@
 {
+ "team_rebound_counts": {
+  "BC": 0,
+  "FC": 279,
+  "LIVE": 665,
+  "OREB": 312
+ },
+ "restart_means": {
+  "BC": 1.9788772733782043,
+  "FC": 1.6176067241760672,
+  "LIVE": 1.3385506061844434,
+  "OREB": 1.614859437751004
+ },
+ "down_three_no_foul_to_give": {
+  "BC": [
+   143,
+   2.672727272727273
+  ],
+  "FC": [
+   269,
+   1.8691449814126395
+  ],
+  "LIVE": [
+   104,
+   1.9971153846153848
+  ],
+  "OREB": [
+   46,
+   0.7891304347826086
+  ]
+ },
  "foul_time_sd": {
   "BC": 1.6556053731336746,
   "FC": 1.5410850315422193,
@@ -49,11 +79,10 @@
    "deliberate-miss FT rebound delay: distribution of ordinary misses (not clock-selected)",
    "grid 0.2 s",
    "grid 0.5 s",
+   "foul time: team rebounds as inbounds",
    "foul time: empirical distribution by start type",
    "field-goal rebound delay: empirical distribution",
    "both distributions",
-   "fouls take 0.5 s longer (fixed)",
-   "fouls take 0.5 s less (fixed)",
    "field-goal rebound 0.5 s later (fixed)",
    "field-goal rebound 0.5 s sooner (fixed)",
    "timeout from a live ball takes 0.3 s longer (fixed)"

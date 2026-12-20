@@ -29,7 +29,8 @@ STRICT = ['inputs_ci.csv', 'sensitivity.csv', 'rho_dm_bins.csv', 'dm_linkage.csv
           'calib_holdout.csv', 'calib_summary.csv', 'ident_check.csv',
           # revision 1: comparison with earlier models, ablation, grid, durations, sources of uncertainty
           'compare_annis.csv', 'compare_scenarios.csv', 'compare_option.csv', 'compare_factorial.csv',
-          'compare_worked.csv', 'compare_performance.csv', 'compare_actions.csv', 'compare_actions_holdout.csv', 'ablation_curves.csv',
+          'compare_worked.csv', 'compare_performance.csv', 'compare_actions.csv', 'compare_actions_holdout.csv', 'compare_actions_start.csv',
+          'compare_completed_fouls.csv', 'ablation_notes.json', 'ablation_curves.csv',
           'ablation_grid.csv', 'ablation_durations.csv', 'uncertainty_sources.csv']
 for f in [ROOT / 'results' / c for c in STRICT] + [ROOT / 'results' / 'headline.txt', ROOT / 'results' / 'palette_check.txt',
                                                      ROOT / 'checks' / 'dp_check_out.json',

@@ -31,7 +31,14 @@ The root `COMMIT` file is a fallback for recording the code version on a cluster
 `results/compare_actions_holdout.csv` pools predictions made on seasons of the opposite parity to the training
 seasons. We compare the same phases for both games after dropping infeasible observed actions. MSE differences
 are estimated minus league-average. Intervals use 2,000 paired game-level Poisson bootstrap draws with predictions
-fixed. The score columns named `brier` in earlier files are mean squared errors with overtime scored as 0.5.
+fixed. `results/compare_actions_start.csv` splits these same phases by inbound proxy.
+`results/compare_near_example.csv` counts phases within half a second of the worked example with matching resources.
+`results/compare_completed_fouls.csv` evaluates the two-free-throw continuation at the logged foul time.
+This last check uses information observed after the decision. It cannot rank prospective strategies.
+Overall calibration uses the game’s inbound states for team rebounds, with a 14-second shot clock
+on offensive team rebounds when it binds. The elapsed-time sensitivity in `results/ablation_durations.csv`
+regroups team rebounds as inbounds while retaining post-timeout starts in the frontcourt group.
+The score columns named `brier` in earlier files are mean squared errors with overtime scored as 0.5.
 `results/ablation_grid.csv` distinguishes strict reversals on common cells from reversals where both absolute
 margins exceed 0.25 percentage points. The filtered counts also supply the denominators for sign-change shares
 in `results/ablation_curves.csv`. `results/ablation_notes.json` lists inputs to the uncertainty ranges and exclusions.

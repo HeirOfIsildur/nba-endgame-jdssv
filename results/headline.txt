@@ -172,7 +172,7 @@ rho_dm = ordinary: FT gain down 2 at 2 s +1.82; last positive at 4.9 s
   FG% by time used, all shots (identification): foul FC3 +2.39, BC3 -2.76, FT2 +7.60, FT5 +6.38, >=1pp until 7.8, TO 24.09
   all inputs from 2000-01 to 2016-17 only: foul FC3 +2.30, BC3 -0.82, FT2 +5.42, FT5 +4.74, >=1pp until 9.0, TO 13.89
   all inputs from 2017-18 to 2025-26 only: foul FC3 +0.12, BC3 +1.22, FT2 +8.17, FT5 +7.15, >=1pp until 10.6, TO 13.31
-held-out calibration (Brier model / table): train even seasons: 0.058 / 0.058; train odd seasons: 0.066 / 0.065
+held-out calibration (MSE model / table): train even seasons: 0.05790 / 0.05768; train odd seasons: 0.06538 / 0.06537
 
 == identification check (results/ident_check.csv): FG% unforced (>= 4 s left) minus forced (<= 1 s left) ==
 2-point: 15 cells, difference +15 to +54 pp (median +25); cells with 90% interval above 0: 15
@@ -210,5 +210,5 @@ forced shots 43212, unforced 11721
   leading by 1 (<= 3 s), all trips | expected miss rate from season FT%: 0.214 [0.201, 0.228] (n=184)
   leading by 1 (<= 3 s), all trips | mixture-corrected deliberate-miss rate: 0.189 [-0.176, 0.600] (n=180)
 
-calibration: n=18372, Brier 0.0621 vs constant 0.1955; score-and-time baseline 0.0609; mean predicted 0.564 vs observed 0.542
+calibration: n=18372, MSE 0.0617 vs constant 0.1955; score-and-time baseline 0.0609; mean predicted 0.562 vs observed 0.542
 Mathematica (15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)): exact re-solve max |diff| V 3.3e-16 over 3888 states, FT 2.4e-16; break-even identity True, sign agreement True on 90 fitted states

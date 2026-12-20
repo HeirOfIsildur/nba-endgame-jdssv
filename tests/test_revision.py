@@ -56,3 +56,44 @@ def test_paired_errors_cluster_by_game(monkeypatch):
     row = table.iloc[0]
     assert row.n_phases == 40 and row.n_games == 20
     assert row.mse_difference == row.mse_difference_lo == row.mse_difference_hi == 0
+
+
+def test_calibration_states_at_restarts():
+    p = pd.DataFrame(dict(start=['fg', 'ft', 'tov', 'dreb', 'oreb', 'dreb', 'oreb', 'oreb', 'oreb'],
+                          reb_team=[False]*5 + [True]*4, t0=[20.]*6 + [13.9, 14., 14.1],
+                          period=4, action='shot', lead0=0, season=2018, ot_after=0, O_won=1))
+    assert sensitivity.outcome_frame(p, [2018]).s.tolist() == [0, 0, 2, 2, 3, 0, 1, 1, 4]
+
+
+def test_completed_diagnostic_uses_logged_clock_only_after_foul(monkeypatch):
+    x = pd.DataFrame(dict(t_dec=4., tol_D=0, ftg_O=0, s=0, fouled=[1, 1, 0, 1],
+                          sideouts=[0, 1, 0, 0], action=['foul', 'shot', 'shot', 'foul'],
+                          t_act=[1.6, 1.6, 1.6, 0.]))
+    shape = (41, compare.DM + 1, 1, 1, 1, 1, 1)
+    f = np.zeros((3, 41, compare.DM + 1, 1, 1, 1, 1))
+    f[2, 16, compare.DM - 3, 0, 0, 0, 0] = .25
+    monkeypatch.setattr(compare, 'solve', lambda _: dict(FL=np.full(shape, .1), NF=np.full(shape, .2), F=f))
+    pred, two = compare.action_prediction(x, {})
+    np.testing.assert_allclose(pred, [.9, .9, .8, .9])
+    np.testing.assert_allclose(two, [.75, np.nan, np.nan, np.nan])
+
+
+def test_heldout_groups_partition_common_sample():
+    split = pd.read_csv(RES / 'compare_actions_start.csv')
+    pooled = pd.read_csv(RES / 'compare_actions_holdout.csv').query("t_bin == 'all'").set_index('action')
+    for action, group in split.groupby('action'):
+        assert set(group.start) == {'BC', 'FC'}
+        assert group.n_phases.sum() == pooled.loc[action, 'n_phases']
+        for field in ['obs', 'mse_estimated', 'mse_league_average', 'mse_difference']:
+            assert abs(np.average(group[field], weights=group.n_phases) - pooled.loc[action, field]) < 2e-9
+
+
+def test_completed_foul_sample_and_example_counts():
+    completed = pd.read_csv(RES / 'compare_completed_fouls.csv')
+    held = pd.read_csv(RES / 'compare_actions_holdout.csv').query("action == 'foul'")
+    pairs = completed.merge(held, on='t_bin', validate='one_to_one')
+    assert len(pairs) == 2 and pairs.n.eq(pairs.n_phases).all()
+    np.testing.assert_allclose(pairs.observed, pairs.obs)
+    near = pd.read_csv(RES / 'compare_near_example.csv').set_index('start')
+    assert list(near.loc['BC']) == [15, 2]
+    assert list(near.loc['FC']) == [6, 0]

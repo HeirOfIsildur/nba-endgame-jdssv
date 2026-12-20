@@ -31,12 +31,9 @@
 \Shorttitle{Decision Maps for the Basketball End Game}
 
 \Abstract{
-Should a team leading by three points foul or defend? With three seconds left and neither team holding a timeout
-or a foul to give, our model estimates that fouling costs 1.4 percentage points of win probability after a backcourt
-inbound and gains 1.8 after a frontcourt inbound. The model gives a lower chance of a made three after a backcourt inbound. Fitting one shot curve across possession starts removes the difference in the recommended action.
-With inputs from 2017-18 onwards, the estimated gains are 1.2 and 0.1 points,
-respectively. For a team trailing by two with five seconds left and no timeouts on either side, deliberately missing
-the last free throw gains an estimated 5.1 points in the all-season model.
+Should a team leading by three points foul or defend? The answer depends on where the opponent inbounds the ball, how long the foul takes and which seasons supply the estimates.
+With three seconds left and neither team holding a timeout or a foul to give, fouling costs an estimated 1.4 percentage points of win probability after a backcourt inbound and gains 1.8 after a frontcourt inbound across all seasons. Using only seasons from 2017-18 onwards reverses the backcourt recommendation (a gain of 1.2 points) and leaves the frontcourt decision close to a tie (a gain of 0.1).
+For a team trailing by two with five seconds left and no timeouts on either side, deliberately missing the final free throw gains an estimated 5.1 points overall and remains favourable in both eras.
 We estimate shot probabilities, rebound rates and event durations from 31{,}238 National Basketball Association (NBA)
 games over 26 seasons. We solve a zero-sum stochastic game on a 0.1-second grid and repeat estimation and optimisation
 in a game-level bootstrap. Decision maps show the optimal action under the model, its margin and its sampling uncertainty
@@ -86,13 +83,13 @@ takes.
 
 We estimate these inputs from the data, put them in a richer game (how a possession starts, timeouts and fouls to give
 in the state, a 0.1-second grid), solve it exactly and propagate sampling uncertainty to the decisions
-(Figure~\ref{fig:pipeline}). With three seconds left and no timeouts or fouls to give, the estimated game favours defending a three-point lead after a backcourt inbound and fouling after a frontcourt one. Earlier models do not distinguish these starts. We test which inputs produce this difference and compare predictions with outcomes by action on held-out seasons (Section~\ref{sec:compare}). The recommendations are optimal within the model and its action space
+(Figure~\ref{fig:pipeline}). With three seconds left and no timeouts or fouls to give, the all-season game favours defending a three-point lead after a backcourt inbound and fouling after a frontcourt one. We use a timeout as a proxy for a frontcourt restart. The backcourt recommendation reverses with recent inputs or a longer foul time. We test which inputs produce this difference and compare predictions with outcomes by action on held-out seasons (Section~\ref{sec:compare}). The recommendations are optimal within the model and its action space
 (Section~\ref{sec:model}), not necessarily among all feasible strategies.
 
 Section~\ref{sec:data} parses the play-by-play data into possession phases with the full end-game state.
 Section~\ref{sec:model} writes the end game as a zero-sum stochastic game \citep{Shapley1953}, explains how backward
-induction \citep{Bellman1957} solves it exactly and works through an example. Section~\ref{sec:estimation} estimates the inputs and, by a game-clustered bootstrap, their sampling uncertainty. Section~\ref{sec:maps} designs decision maps, which hatch the cells where the data do not settle which action
-is better and overlay observed coach behaviour before and after the 2017-18 cap on late timeouts \citep{Gibbs2022}, in
+induction \citep{Bellman1957} solves it exactly and works through an example. Section~\ref{sec:estimation} estimates the inputs and, by a game-clustered bootstrap, their sampling uncertainty. Section~\ref{sec:maps} designs decision maps, which hatch the cells where the bootstrap band includes zero
+and overlay observed coach behaviour before and after the 2017-18 cap on late timeouts \citep{Gibbs2022}, in
 the tradition of \citet{Romer2006}. Section~\ref{sec:results} applies them to fouling up three, the deliberate miss and
 the value of a timeout; Section~\ref{sec:compare} compares the model with Annis, Kenter and McFarlane;
 Section~\ref{sec:ablation} asks what the shot curves, the grid and the durations change and separates sources of
@@ -131,7 +128,7 @@ Our code caps late full timeouts at two from 2:00 before the change and from 3:0
 
 We use the stats.nba.com play-by-play data for every regular-season game from 2000-01 to 2025-26 as distributed by
 \pkg{nba\_data} \citep{nbadata}: 26 seasons and 31{,}238 games. The source records the game clock to the tenth of a second
-in the last minute of each period. The text of each timeout event carries the team's official count of timeouts used
+in the last minute of each period. When present, the counter in a timeout description gives the team's official count of timeouts used
 (for example ``Full~2 Short~1''); the parser takes the larger of this count and its own count of the logged timeout events; team fouls are not recorded as a count, so the parser counts the
 foul events whose type counts toward the penalty. A download script fetches the season files and checks them against
 committed checksums. Three time windows are involved: the parser keeps every event in the last 60 seconds of every
@@ -149,7 +146,7 @@ ends at the first field-goal attempt, turnover, defensive foul followed by free 
 the end of the period, and stores its start type, time left, lead, terminal action and its time, both teams' timeouts
 left and foul to give, and the result of the game. The last 60 seconds of all periods give 677{,}135 phases. A separate table holds the last free throw of every two- or
 three-shot trip in the last 60 seconds of the fourth period and overtime (46{,}995 trips), with the following rebound, the
-shooter's leave-one-out season free-throw percentage and both teams' state.
+shooter's leave-one-out season free-throw percentage (over 20 attempts required) and both teams' state.
 
 \begin{table}[t]
 \centering
@@ -334,7 +331,7 @@ the curves, decides the shot type (Section~\ref{sec:ablation}).
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=0.8\textwidth]{../figures/fig2_rushed_curves.pdf}
+\includegraphics[width=0.94\textwidth]{../figures/fig2_rushed_curves.pdf}
 \caption{Rushed-shot curves: probability that a team tied or trailing by 1--3 in the fourth period or
 overtime makes a three (a) or a two (b), by the seconds available at the start of the play and by how the
 play starts. Lines: spline logits; bands: 90\% game-clustered bootstrap intervals; markers: binned data (shape by
@@ -346,17 +343,17 @@ not allow a two. Each curve is the probability of an attempt times the success r
 From a backcourt inbound a team that must score makes a three with probability 0.069 (90\% bootstrap interval
 0.058--0.079) with 4 seconds and 0.161 (0.138--0.182) with 8; after a timeout and a frontcourt inbound, 0.103
 (0.087--0.119) with only 2 seconds (Figure~\ref{fig:curves}). Above about 6 seconds the start type matters much less, and the
-plateau of about 0.20 is well below the league three-point percentage that league-average models use. Frontcourt phases
-occur only in the fourth period and overtime, so their curves have no pressure shift.
+plateau of about 0.20 is well below the league three-point percentage that league-average models use.
+
 
 \subsection{Scalar inputs} \label{sec:scalars}
 
 Table~\ref{tab:inputs} (Appendix~\ref{app:inputs}) lists the other inputs beside those of \citet{Annis2006},
 \citet{Kenter2015} and our league-average model. The deliberate-miss rebound rate $\rho_{\mathrm{DM}}$ comes from last free
 throws missed by a team trailing by 2 or 3 with at most 3 seconds left, where about three quarters of last free throws
-are missed against an expected one in five (121 misses). The shooting team keeps 53 of them (0.438, interval 0.350--0.531), against
+are missed against an expected one in five (121 misses with a shooter rate and a linked rebound before the buzzer). The shooting team keeps 53 of them (0.438, interval 0.350--0.531), against
 0.153 after ordinary misses (7{,}665 misses with at least 8 seconds left); 0.49 down two and 0.29 down three. Because some proxy misses are accidental, the raw rate is a lower bound under the assumptions of Appendix~\ref{app:inputs}; the mixture-corrected rate is 0.554 (0.433--0.691) and about
-0.5 in every window up to 8 seconds (Appendix~\ref{app:inputs}). The main analysis uses the raw rate, transported to longer times and, as an extrapolation, to leaders.
+0.5 in the windows up to 8 seconds, with wide intervals (Appendix~\ref{app:inputs}). The main analysis uses the raw rate, transported to longer times and, as an extrapolation, to leaders.
 
 \subsection{Uncertainty} \label{sec:uncert}
 
@@ -377,8 +374,8 @@ signed number: how much win probability the better action adds. A decision map s
 the discrete state. Four rules guide the design. (i) \emph{One signed quantity in a diverging scale}: the margin of one
 action over the other, blue for the action named in the caption and red for the alternative, neutral grey at
 indifference, symmetric limits \citep{Crameri2020, Wilke2019}. (ii) \emph{Uncertainty as texture}: where the pointwise
-90\% bootstrap band of the margin includes zero, the data do not settle which action is better (the bootstrap
-\emph{cannot sign the margin}) and the strip is hatched; where it excludes zero, the better action is settled up to sampling variability under the model (a band of exactly $[0,0]$ is a tie, left unhatched). (iii) \emph{Behaviour on the same axes}: dots with area proportional to the share of
+90\% bootstrap band of the margin includes zero, we hatch the strip
+except for a band of exactly $[0,0]$, which marks a tie. A band wholly above or below zero indicates the sign under the fitted model. (iii) \emph{Behaviour on the same axes}: dots with area proportional to the share of
 teams taking the action (for the free throw, the excess over the rate expected from free-throw percentages), circles for
 2006-07 to 2016-17 and squares from 2017-18; the overlays are descriptive, because phases in which a coach acted are not
 comparable to those in which the coach did not. (iv) \emph{Redundant encodings}: the preferred action is written in the
@@ -403,13 +400,13 @@ points.
 \begin{figure}[tbp]
 \centering
 \includegraphics[width=0.87\textwidth]{../figures/fig4_foul_map.pdf}
-\caption{Decision map for the leading team: gain (percentage points) from fouling at once instead of defending, by
+\caption{Decision map for the leading team: gain (percentage points) from fouling at once instead of defending for the phase, by
 seconds left and lead; the trailer has no timeout left (in b, after its last) and no foul to give; the leader has no
 timeout and, in (a) and (b), no foul to give. Blue, ``foul'' or $+$: foul; red, ``defend'' or $-$: defend; hatched: the
 90\% bootstrap band includes zero (unhatched cells can still change sign under the variants of
 Section~\ref{sec:ablation}); black lines: sign changes; grey: the foul cannot arrive in time; scale saturates at $\pm 8$.
 Markers (area proportional to the share): leaders who fouled within 3 seconds of the decision point (no foul to give),
-pooled over their timeouts; circles 2006-07 to 2016-17, squares 2017-18 to 2025-26; crosses: nobody fouled; no marker:
+pooled over leader timeouts and trailer fouls to give, at bin medians (a, b only); circles 2006-07 to 2016-17, squares 2017-18 to 2025-26; crosses: nobody fouled; no marker:
 fewer than 10 phases.}
 \label{fig:foulmap}
 \end{figure}
@@ -432,7 +429,7 @@ shooter's lead before the free throw, when the shooting team has no timeout (a) 
 neither team has a foul to give. Colours, hatching and lines as in Figure~\ref{fig:foulmap}; $^\ast$: leading rows, where
 the rate of trailing shooters is extrapolated; dotted lines: beyond the times where the rebound rate is estimated (3 s)
 and checked (8 s); scale saturates at $\pm 6$. Dots: excess miss rate over the rate expected from free-throw percentages
-(filled positive, open negative), circles 2006-07 to 2016-17, squares 2017-18 to 2025-26, pooled over the opponent's timeouts (in b, shooting teams with one or more timeouts); cells with fewer than 8 trips omitted.}
+(filled positive, open negative), circles 2006-07 to 2016-17, squares 2017-18 to 2025-26, at bin medians, pooled over fouls to give and the opponent's timeouts (in b, shooting teams with one or more timeouts); cells with fewer than 8 trips omitted.}
 \label{fig:ftmap}
 \end{figure}
 
@@ -440,15 +437,15 @@ The break-even rate \eqref{eq:rstar} makes the result portable (Figure~\ref{fig:
 timeout, $\rho^{\ast}$ is 0.13 at 3.5 seconds, 0.17 at 5, 0.33 at 8 and 0.47 at 12, so the estimated rate of 0.44 exceeds it
 up to about 11 seconds and the league-average rate of 0.13 only below about 3.8 seconds (and again near 4.0 and at 4.3--4.9). Observed behaviour moved in the direction
 of the map: down two with at most 5 seconds left, the last free throw was missed in 54.3\% of trips in 2006-07 to 2016-17
-(expected 21.8\%, $n=81$) and in 77.9\% from 2017-18 (expected 19.0\%, $n=95$), while the share of trailing teams' phases
+(expected 21.8\% using 79 of 81 trips) and in 77.9\% from 2017-18 (expected 19.0\% using 93 of 95 trips), while the share of trailing teams' phases
 without a timeout rose from 5.3\% to 24.0\%.
 
 \subsection{The value of a timeout} \label{sec:timeout}
 
-The value of holding a timeout is concentrated in the last 4 seconds: 13.6 percentage points (pointwise band 11.3 to 15.9) for a
+The model value of holding a timeout is concentrated in the last 4 seconds: 13.6 percentage points (pointwise band 11.3 to 15.9) for a
 team down one inbounding in the backcourt at about 3 seconds, 8.9 down two, 7.2 tied, and at most 2 beyond 10 seconds
-(Figure~\ref{fig:advance}, Appendix~\ref{app:figs}). A timeout moves the inbound to the frontcourt, where both the shot
-curves and the availability of a two differ; Section~\ref{sec:ablation} separates the two.
+(Figure~\ref{fig:advance}, Appendix~\ref{app:figs}). The model advances the ball to the frontcourt, where both the shot
+curves and the availability of a two differ; Section~\ref{sec:ablation} separates the two. The observational curves cannot identify a causal timeout effect.
 
 %% ============================================================================
 \section{Comparison with earlier end-game models} \label{sec:compare}
@@ -472,7 +469,7 @@ Time & no clock & 1-s turns; no shot in the first 8 s of a possession & seconds;
 Horizon & last possession & minutes & one possession, then a win-probability model & to the end of the game\\
 State & lead & lead, time, shot clock & lead, time, possession, point spread & lead, time, start type, timeouts and fouls to give (Table~\ref{tab:states})\\
 Inputs & assumed, illustrative & set by hand (league medians), constant in time & logistic win-probability model (2011-12 to 2014-15); team or league percentages, adjustment off below 24 s with shot clock off & estimated from 2000--2026 data; shot curves by time used and start type\\
-Solution & closed form; bound for defending & recursion (expectimax) & one-possession look-ahead & exact backward induction, verified in exact arithmetic\\
+Solution & closed form; bound for defending & recursion (expectimax) & one-possession look-ahead & exact backward induction, two small instances checked exactly\\
 Uncertainty & inputs varied informally & none & none & game-clustered bootstrap; variants (Section~\ref{sec:ablation})\\
 Validation & none & modelled vs.\ observed win probability, graphically & test accuracy 92.5\%; decision metric vs.\ close-game win share ($r=-0.64$) & calibration, held-out seasons, action-level calibration (Section~\ref{sec:perf})\\
 \bottomrule
@@ -502,7 +499,7 @@ Scenario & Annis (2006) & Kenter (2015) & McFarlane (2019) & This game, league-a
 5 s, backcourt / frontcourt & bound$^a$ & -- & $\approx2.7$\,\textsuperscript{e} & 13.5 & $-1.6$ ($-3.1$, $-0.2$) / $1.5$ ($-0.2$, $3.0$)\\
 12 s, backcourt / frontcourt & -- \emph{no clock} & near a boundary$^b$ & $\approx-1.0$\,\textsuperscript{e} & 5.4 & $-0.7$ ($-2.6$, $1.0$) / $-0.5$ ($-2.2$, $1.2$)\\
 18 s, backcourt / frontcourt & -- & foul$^b$ & $\approx-2.2$\,\textsuperscript{e} & 1.8 & $-2.3$ ($-3.9$, $-1.7$) / $-1.8$ ($-3.4$, $-0.3$)\\
-Option to foul when ahead, value & -- & $\approx10$ at 12 and 18 s (Fig.~5) & -- & 13.5, 5.4, 3.4 at 5, 12, 18 s & peak 2.1 (\FC), under 0.2 (\BC)\\
+Option to foul when ahead, value & -- & $\approx10$ at 12 and 18 s (Fig.~5) & -- & 13.5, 5.4, 3.4 at 5, 12, 18 s & peak over 3--24 s: 2.1 (\FC), under 0.2 (\BC)\\
 \midrule
 \multicolumn{6}{@{}l}{\emph{S2. Down 3 without the ball: trailing defence's gain from fouling (points)}}\\
 5 s / 24 s, backcourt & -- \emph{one possession} & fitted threshold $\approx45$ s$^c$ (p.~5) & start fouling at 61 s$^e$ & 0.4 / 4.7 & 0.2 / 2.7 \emph{(foul)}\\
@@ -525,15 +522,15 @@ $^d$A missed second free throw is rebounded at half the offensive-rebound rate (
 Using our deliberate-miss rebound rate of 0.438 in place of Annis's 0.15 reduces his lower bound to 2.1 points. With our free-throw percentage and field-goal rebound split, it is 2.01 if we retain his 0.15 chance of a foul on the rebound and divide the remaining 0.85 between the teams, or 0.94 if every rebound goes to a team without a foul. In the latter case substituting the backcourt made-three and no-shot probabilities at 3, 5 and 8 seconds gives negative bounds ($-9.2$, $-6.6$, $-3.4$), leaving the ordering unresolved (\path{results/compare_annis.csv}). In our game a factorial over the three inputs that differ most
 (Table~\ref{tab:factorial}, Appendix~\ref{app:figs}) attributes the change: with league-average rebound rate and foul
 time, estimated shot curves (with two-point availability) alone move the gain at 3 seconds after a backcourt inbound from 10.8 to 0.8 points, the deliberate-miss rate alone moves it to 9.2, and the foul time hardly matters. The per-play chance of a made three in four seconds falls from 26\% to 7\% after a backcourt inbound. For the
-free throw the deliberate-miss rate is decisive: with all three inputs at league-average values, missing down two at 5 seconds loses 4.3 points, and the estimated rate alone turns this into a gain of 3.2. With Kenter's rebound rate of 0.135
+free throw the deliberate-miss rate is decisive: with all three inputs at league-average values, missing down two at 5 seconds loses 4.3 points, and the estimated rate alone turns this into a gain of 3.2. Re-solving with Kenter's rate of 0.135 for both miss types,
 the estimated game recommends making the free throw from about 3.3 seconds on (Table~\ref{tab:scen}).
 
 \subsection{Predictive performance} \label{sec:perf}
 
-For 18{,}372 fourth-period phases from 2006-07 with at most 24 seconds left and scores within three points, the mean squared error (overtime counted as half) is lowest for a lookup by lead and three-second bin (0.0609), followed by the estimated game (0.0621), the league-average game (0.0635) and a constant (0.1955). Both held-out season splits give the same ordering. The lookup cannot value alternative actions.
+The published studies do not give predictions for the same phases and outcome. We score both games and a lookup by lead and three-second bin on 18{,}372 fourth-period phases from 2006-07 with at most 24 seconds left and scores within three points. In-sample mean squared error (overtime counted as half) is lowest for the lookup (0.0609), followed by the estimated game (0.0617), the league-average game (0.0635) and a constant (0.1955). The lookup cannot value alternative actions.
 
 Table~\ref{tab:perf} compares outcomes by observed action in sample. For phases classified as defended, league-average inputs underpredict the leader's win rate by 5.3 and 7.9 percentage points in the two time bins. Estimated inputs come close in the last six seconds but still underpredict by 3.1 points earlier. For fouls the league-average predictions are closer. Of 43 short-clock foul phases, 41 ended in a regulation win and two in overtime.
-On held-out seasons the estimated game likewise has lower squared error for defence and higher error for fouls (Table~\ref{tab:heldout}). Coaches selected the actions and the model assumes optimal continuation, so neither comparison measures the effect of switching actions.
+On alternating held-out seasons the estimated game also scores better for defence and worse for fouls in both start groups (Table~\ref{tab:heldout}). The difference for the 43 short-clock fouls is uncertain. Coaches chose the actions and the model assumes optimal continuation. These checks cannot identify the effect of switching actions or validate the three-second recommendation.
 
 \begin{table}[t]
 \centering
@@ -564,7 +561,7 @@ Fouled, all & 143 & 0.930 (0.892, 0.965) & 0.901 / 0.930\\
 Table~\ref{tab:ablation}a re-solves the full game with one feature of the curves taken out at a time; the last column is
 the share of foul-map cells (trailer down 1--3, both start types) that leave the full model's 90\% band. A single curve
 for all start types, refitted on the pooled sample, removes the split between backcourt and frontcourt inbounds up three,
-lowers the value of the deliberate miss at 5 seconds from 5.1 to 3.0 points and moves 60\% of the cells outside the band (314 of 1{,}190 change sign where both absolute margins exceed 0.25 points); curves that do not depend on the time used bring back the league-average answer at 3 seconds. The curves also set the timing: with 12 seconds left a trailer down three uses all 12 seconds after a backcourt inbound but shoots after 9.4 seconds after a frontcourt one, and with one curve for all start types it uses all 12 in both. The value of a timeout has two sources, the start-type curves and the two-point rule of Section~\ref{sec:estimation}: either alone gives it (5.6 points with one rule for all start types, 16.4 with one curve, when a timeout mainly makes a two available), and with one curve and one rule it vanishes. Near the buzzer the rule, not the curves, sets the shot type: in every variant that keeps it, a trailer down one switches from a three to a two at the rule's thresholds. The curves are thus an essential part of the optimisation, not only of descriptive interest, mainly in the
+lowers the value of the deliberate miss at 5 seconds from 5.1 to 3.0 points and moves 60\% of 1{,}326 foul margins outside the band. Among 1{,}190 cells where both absolute margins exceed 0.25 points, 314 change sign. Constant curves restore the league-average recommendation to foul at 3 seconds. The curves also set the timing: with 12 seconds left a trailer down three uses all 12 seconds after a backcourt inbound but shoots after 9.4 seconds after a frontcourt one, and with one curve for all start types it uses all 12 in both. The value of a timeout has two sources, the start-type curves and the two-point rule of Section~\ref{sec:estimation}: either alone gives it (5.6 points with one rule for all start types, 16.4 with one curve, when a timeout mainly makes a two available), and with one curve and one rule it vanishes. Near the buzzer the rule, not the curves, sets the shot type: in every variant that keeps it, a trailer down one switches from a three to a two at the rule's thresholds. The curves are thus an essential part of the optimisation, not only of descriptive interest, mainly in the
 last six seconds, where they differ by start type (Figure~\ref{fig:curves}).
 
 \begin{table}[t]
@@ -601,7 +598,7 @@ Full model & $-1.4$ & 1.8 & 5.1 & 13.6 & 0\%\\
 
 \subsection{Time grid and durations} \label{sec:ablgrid}
 
-Over 24 seconds, comparing 0.2- and 0.5-second grids with the 0.1-second grid gives 8 and 4 sign reversals in 1{,}266 and 507 comparable cells (six foul and five free-throw rows, no timeouts or fouls to give, both actions available on both grids). Requiring both absolute margins to exceed 0.25 points leaves one reversal in 1{,}188 and none in 476. The reversal occurs up three in the backcourt at 2.8 seconds, where the band includes zero. At 3 seconds a one-second grid changes the backcourt margin from $-1.40$ to $+1.94$. Rounding just the deliberate-miss rebound delay from 0.69 to 1 second on the fine grid gives $+1.93$. Drawing the foul times and the field-goal rebound delay from their wide empirical distributions (standard deviations 1.5--1.7 and 1.1 seconds) makes fouling up three about 0.6 points and the deliberate miss about 0.8 points less attractive at the states of Table~\ref{tab:ablation}c, without changing a sign there. The grid therefore changes almost no recommendation, but the backcourt result up three depends on how long a foul takes (the measured times may include deliberate waiting) and how soon a deliberate miss is rebounded.
+Over 24 seconds, comparing 0.2- and 0.5-second grids with the 0.1-second grid gives 8 and 4 sign reversals in 1{,}266 and 507 comparable cells (six foul and five free-throw rows, no timeouts or fouls to give, both actions available on both grids). Requiring both absolute margins to exceed 0.25 points leaves one reversal in 1{,}188 and none in 476. The reversal occurs up three in the backcourt at 2.8 seconds, where the band includes zero. At 3 seconds a one-second grid changes the backcourt margin from $-1.40$ to $+1.94$. Rounding just the deliberate-miss rebound delay from 0.69 to 1 second on the fine grid gives $+1.93$. Drawing the foul times and the field-goal rebound delay from their wide empirical distributions (standard deviations 1.5--1.7 and 1.1 seconds) makes fouling up three about 0.6 points and the deliberate miss about 0.8 points less attractive at the states of Table~\ref{tab:ablation}c, without changing a sign there. The 0.2- and 0.5-second grids thus give few reversals in these rows, but the backcourt result up three depends on how long a foul takes (the measured times may include deliberate waiting) and how soon a deliberate miss is rebounded.
 
 \subsection{Sources of uncertainty} \label{sec:sources}
 
@@ -609,7 +606,7 @@ Table~\ref{tab:sources} separates sampling uncertainty from unidentified paramet
 
 \begin{table}[t]
 \centering
-\caption{Sources of uncertainty (points): point estimate, pointwise 90\% bootstrap band, and the ranges over the
+\caption{Sources of uncertainty (points): point estimate, pointwise 90\% bootstrap band, and the ranges over variants only for the
 unidentified parameters, transport assumptions and modelling choices in Appendix~\ref{app:figs} (timeout band evaluated at 2.7 s; \texttt{results/uncertainty\_sources.csv}).}
 \label{tab:sources}
 \footnotesize
@@ -626,22 +623,20 @@ Timeout, down 1, largest & 13.6 & $[11.3, 15.9]$ & $[13.6, 24.1]$ & $[13.1, 13.9
 \end{tabular}
 \end{table}
 
-Propagating sampling uncertainty shows which conclusions the data settle: the frontcourt foul up three is signed at 3
-seconds but not at 5, the deliberate miss up to 8 seconds but not at its sign change near 11 seconds, and from a backcourt
-inbound most of 3--13 seconds is hatched. Scenario analysis with hand-set inputs, as in \citet{Annis2006}, cannot say how far
+The pointwise band excludes zero for the frontcourt foul up three at 3 seconds but includes it at 5. For the deliberate miss down two it excludes zero up to 8 seconds but includes it near the sign change at 11 seconds. For a backcourt inbound most of 3--13 seconds is hatched. Scenario analysis with hand-set inputs, as in \citet{Annis2006}, cannot say how far
 the data allow an input to move.
 
 %% ============================================================================
 \section{Model checks and reproducibility} \label{sec:checks}
 
-An independent \proglang{Mathematica} implementation of the Bellman equations in exact rational arithmetic re-solves two small instances that exercise the solver's mechanisms and agrees with it to $3.3\times10^{-16}$; unit tests check the rule encoding, each transition and the invariants of the solved game (Appendix~\ref{app:check}). Pooled over eras, the model overrates the team with the ball by about 2 percentage points (0.564 predicted, 0.542 observed;
+An independent \proglang{Mathematica} implementation of the Bellman equations in exact rational arithmetic re-solves two small instances that exercise the solver's mechanisms and agrees with it to $3.3\times10^{-16}$; unit tests check the rule encoding, each transition and the invariants of the solved game (Appendix~\ref{app:check}). Pooled over eras, the model overrates the team with the ball by about 2 percentage points (0.562 predicted, 0.542 observed;
 Figure~\ref{fig:calib}). Shots taken with time to spare are made far more often than forced shots after the same time used
 (by 15--54 percentage points for twos and up to 35 for threes; Table~\ref{tab:ident}), so the time used is not exogenous. Run \code{make env}, \code{make all} (includes \code{make revision}), \code{make test} and \code{make check} (Appendix~\ref{app:check}).
 
 %% ============================================================================
 \section{Discussion} \label{sec:discussion}
 
-With three seconds left and no timeouts or fouls to give, the all-season estimates favour defending a three-point lead after a backcourt inbound and fouling after a frontcourt one. Pooling shot curves across starts removes that distinction. Using only seasons from 2017-18 changes the respective gains from $-1.4$ and $+1.8$ to $+1.2$ and $+0.1$ points, near indifference in the frontcourt. The eras differ in more than the timeout rule. The deliberate miss down two at 5 seconds remains valuable in both eras (4.7 and 7.2 points). The maps show where a recommendation depends on the inputs even when its sampling band excludes zero.
+With three seconds left and no timeouts or fouls to give, the all-season estimates favour defending a three-point lead after a backcourt inbound and fouling after a frontcourt one. Pooling shot curves across starts removes that distinction. Using only seasons from 2017-18 changes the respective gains from $-1.4$ and $+1.8$ to $+1.2$ and $+0.1$ points, near indifference in the frontcourt. The backcourt margin also changes sign if fouls take 0.5 seconds longer. At 5 seconds it remains negative in both eras ($-1.1$ and $-3.7$ points). The eras differ in more than the timeout rule. The deliberate miss down two at 5 seconds remains valuable in both eras (4.7 and 7.2 points). The maps show where a recommendation depends on the inputs even when its sampling band excludes zero.
 
 The analysis has limits. The recommendations are optimal within the model and its action space (Section~\ref{sec:model}).
 The deliberate-miss rate rests on 121 proxy misses and is transported to longer times and to leaders. The shot curves treat a chosen shot as a forced one, which the selected early shots in the data do not support, and a 0/1 rule for twos sets the shot type near the buzzer. How often the offence beats a committed foul is not identified, and the backcourt result up three depends on two short durations. The 24-second
@@ -656,7 +651,7 @@ The results were obtained with \proglang{Python}~3.13 \citep{python} and the pac
 \pkg{Numba}~0.68 \citep{numba} and \pkg{Matplotlib}~3 \citep{matplotlib}; exact versions are pinned in
 \code{requirements-lock.txt}. The symbolic checks used \proglang{Mathematica}~15.0.0 for Mac~OS~X ARM
 \citep{mathematica}. The bootstrap ran on a computing cluster (Rocky Linux 9.2), everything else on a laptop.
-Code, derived results, the figures and the scripts that download the data are available at
+The supplement identifies the source commit in its ZIP comment. Code and results are also available at
 \url{https://github.com/HeirOfIsildur/nba-endgame-jdssv}; the play-by-play data are downloaded from
 \url{https://github.com/shufinskiy/nba_data} at a pinned commit and verified against a committed checksum manifest.
 
@@ -730,7 +725,7 @@ $\kappa_s<t$ the offence must shoot within $\kappa_s$ seconds, and holding the b
 a dead ball in the backcourt. \textsf{FC14} and \textsf{FC14T} use the \FC\ shot curves and foul time.
 
 \emph{The offence's options.} In \eqref{eq:W}, $U_k(x)$ holds the grid times $0<u\le\min(t,\kappa_s)$, for $k=2$ only those
-in the set $A_s$ where a two is available (Section~\ref{sec:estimation}). The hold value is $H(x)=\tau(d)$ if
+in the set $\mathcal{T}_s$ where a two is available (Section~\ref{sec:estimation}). The hold value is $H(x)=\tau(d)$ if
 $t\le\kappa_s$ and $H(x)=1-V(t-\kappa_s,-d,\BC,\bar x)$ (a shot-clock violation) otherwise. The timeout from a live ball is
 $T(x)=V(t-c,d,s_c,\Toff-1,\Tdef,\Goff,\Gdef)$ if $s\in\{\LV,\OR\}$ and $\Toff>0$, with $s_c=\textsf{FC14T}$ if $s=\OR$ and
 $t>14$ and $s_c=\FC$ otherwise; the term is absent in other states.
@@ -823,7 +818,7 @@ raw rate falls (0.35 at 3--5 seconds, 0.31 at 5--8) because fewer of those misse
 
 Durations are clipped (field-goal rebound and timeout times at 5 seconds, free-throw rebound times at 3, foul times at 6)
 before averaging. Deliberate misses are rebounded sooner than ordinary ones (0.69 against 1.08 seconds), and each miss
-type keeps its own delay; part of this gap is selection by the clock, because a proxy miss with at most 3 seconds left
+type keeps its own delay; elapsed game-clock time may reflect selection, because a proxy miss with at most 3 seconds left
 must be rebounded before the buzzer to be retained, whereas ordinary misses (at least 8 seconds left) are not so selected
 (Table~\ref{tab:sens} uses both delay distributions). The foul times are measured from the start of the phase (or from
 the offence's timeout) to the first non-shooting foul or side-out in fourth-period and overtime phases with a non-zero
@@ -895,9 +890,9 @@ game-bootstrap intervals; --: fewer than 20 shots in a group (\texttt{results/id
 \input{../results/ident_table.tex}
 \end{table}
 
-\emph{Deliberate-miss proxy audit} (\code{linkage.py}). The event after each of the 131 proxy misses is a defensive
+\emph{Deliberate-miss proxy audit} (\code{linkage.py}). The event after each of the 131 proxy misses with shooter rates is a defensive
 rebound in 46, a live offensive rebound in 40, a team rebound (a dead ball out of bounds) to the opponent in 22 and to
-the shooting team in 15, the end of the period in 4 and a tip or a violation before any logged rebound in 4. In 118 of
+the shooting team in 15, the end of the period in 4 and a tip or a violation before any logged rebound in 4. Ten lacked a linked rebound with time remaining. In 118 of
 the 121 retained misses the rebound linked to the free throw is the first event after it, a median 0.6 seconds later
 (5\% after more than 2 seconds); without the three ambiguous links the rate is 0.43. It is 0.42 before 2017-18 and
 0.47 after.
@@ -948,17 +943,24 @@ has no timeout and neither team has a foul to give.}
 \label{fig:advance}
 \end{figure}
 
+\clearpage
 \begin{figure}[h!]
 \centering
-\includegraphics[width=0.5\textwidth]{../figures/fig8_calibration.pdf}
+\includegraphics[width=0.64\textwidth]{../figures/fig8_calibration.pdf}
 \caption{Calibration: model win probability of the team with the ball against the observed result
 (overtime counted as $\frac12$), fourth-period phases with at most 24 seconds left and a lead between $-3$
 and 3, by era; point area proportional to the number of phases.}
 \label{fig:calib}
 \end{figure}
 
+\emph{Foul timing.} The primary elapsed-time groups follow the logged event (made basket or free throw, defensive rebound or turnover, offensive rebound), with offensive timeouts taking precedence. Reassigning team rebounds without such a timeout to inbounds (665 backcourt, 312 frontcourt) gives three-second foul margins of $-1.85$ and $+1.66$ points. Elapsed times include waiting. With the offence down three and no defensive foul to give, means are 2.67 seconds in the backcourt ($n=143$) and 1.87 after a timeout ($n=269$).
+
+\emph{Ranges in Table~\ref{tab:sources}.} The unidentified group varies the chance of beating a foul, the shot-time identification assumption and the deliberate-miss mixture correction. Transport covers each era alone, down-three trips alone and score-neutral curves. Modelling covers 0.2- and 0.5-second grids, the duration variants, two-point thresholds, removal of the shot-clock reset and alternative rebound coding, including live recoveries only and the regrouping of foul times. Each variant contributes its own maximum timeout value. The bootstrap band instead evaluates the all-season peak time of 2.7 seconds in every replicate.
+
+We report separately the one-second grid, the isolated one-second deliberate-miss delay, the ordinary-recovery counterfactual, the lower confidence limit for deliberate recovery, the two limits for three-shot risk and a 0.40 field-goal rebound rate. The shot-curve comparisons in Table~\ref{tab:ablation}a are separate experiments. The complete lists are in \path{results/ablation_notes.json}.
+
 \clearpage
-\emph{Held-out predictions.} We fit the inputs on seasons with even starting years from 2000-01 to 2025-26 and predict odd seasons, then exchange the roles. Timeout-dependent evaluation starts in 2006-07. The lookup uses only training outcomes since 2006-07. The overall mean squared errors for the lookup, estimated game and league-average game are 0.0577, 0.0584 and 0.0595 on odd seasons and 0.0654, 0.0657 and 0.0672 on even seasons.
+\emph{Held-out predictions.} We fit on even starting years (2000-01 to 2025-26), predict odd seasons, then exchange roles. This checks stability across seasons, not forecasting. Evaluation and lookup training start in 2006-07. Overall calibration maps defensive team rebounds to \BC\ and offensive team rebounds to \FC\ (FC14 above 14 seconds). Mean squared errors for lookup, estimated game and fixed league-average game are 0.05768, 0.05790 and 0.05953 on odd seasons and 0.06537, 0.06538 and 0.06719 on even seasons.
 
 For Table~\ref{tab:heldout} we pool the held-out predictions for leaders up three in the last 24 seconds. A non-shooting foul or side-out within three seconds of the decision point is our proxy for fouling. This differs from the model, where defence lasts a whole phase and an intended foul can yield three free throws. A later foul or a shooting foul alone therefore enters the defence group. We omit one of 1{,}129 phases because at least one model cannot complete the observed foul before time expires. A timeout by the trailing team is a proxy for a frontcourt inbound. We keep the leader's timeouts and the trailer's fouls to give as observed, subject to the model caps.
 
@@ -969,7 +971,7 @@ For Table~\ref{tab:heldout} we pool the held-out predictions for leaders up thre
 \scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrcrrr@{}}
 \toprule
-Action, s & Phases & Games & Obs. & Pred. E / L & MSE E / L & Difference (95\% interval)\\
+Action, s or start & Phases & Games & Obs. & Pred. E / L & MSE E / L & Difference (95\% interval)\\
 \midrule
 Defend, all & 985 & 938 & 0.926 & 0.905 / 0.857 & 0.03528 / 0.04010 & $-0.00482$ ($-0.00607$, $-0.00355$)\\
 Defend, $\leq 6$ & 374 & 371 & 0.943 & 0.939 / 0.890 & 0.02616 / 0.03019 & $-0.00403$ ($-0.00584$, $-0.00205$)\\
@@ -977,15 +979,19 @@ Defend, $>6$ & 611 & 593 & 0.916 & 0.885 / 0.837 & 0.04087 / 0.04617 & $-0.00530
 Foul, all & 143 & 128 & 0.930 & 0.902 / 0.930 & 0.03655 / 0.03452 & $0.00203$ ($0.00013$, $0.00385$)\\
 Foul, $\leq 6$ & 43 & 42 & 0.977 & 0.924 / 0.964 & 0.01391 / 0.01154 & $0.00237$ ($-0.00081$, $0.00443$)\\
 Foul, $>6$ & 100 & 91 & 0.910 & 0.893 / 0.915 & 0.04629 / 0.04441 & $0.00188$ ($-0.00054$, $0.00429$)\\
+\midrule
+Defend, BC & 281 & 271 & 0.950 & 0.930 / 0.868 & 0.02397 / 0.03044 & $-0.00647$ ($-0.00888$, $-0.00391$)\\
+Foul, BC & 47 & 44 & 0.968 & 0.911 / 0.942 & 0.01805 / 0.01553 & $0.00252$ ($0.00037$, $0.00412$)\\
+Defend, FC & 704 & 704 & 0.916 & 0.895 / 0.853 & 0.03980 / 0.04396 & $-0.00416$ ($-0.00558$, $-0.00268$)\\
+Foul, FC & 96 & 96 & 0.911 & 0.898 / 0.924 & 0.04561 / 0.04383 & $0.00178$ ($-0.00065$, $0.00432$)\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-We compute squared errors on the same phases for both games, assigning half a win for overtime. Each of 2{,}000 bootstrap replicates gives every phase of a game the same Poisson(1) weight in both models. Predictions remain fixed, so the intervals omit training uncertainty. The interval for the 43 short-clock fouls includes zero. The full breakdown is in \path{results/compare_actions_holdout.csv}.
+Each of 2{,}000 draws assigns one Poisson(1) weight per game to both models. Predictions stay fixed, excluding training uncertainty. The BC and FC rows pool all times. In the 2.5--3.5 second window with no timeouts or fouls to give, only two backcourt phases and no frontcourt phase were classified as fouls. The interval spans zero for frontcourt fouls and for fouls with at most six seconds left.
 
-\emph{Ranges in Table~\ref{tab:sources}.} The unidentified group varies the chance of beating a foul, the shot-time identification assumption and the deliberate-miss mixture correction. Transport covers each era alone, down-three trips alone and score-neutral curves. Modelling covers 0.2- and 0.5-second grids, the duration variants, two-point thresholds, removal of the shot-clock reset and alternative rebound coding, including live recoveries only. Each variant contributes its own maximum timeout value. The bootstrap band instead evaluates the all-season peak time of 2.7 seconds in every replicate.
+\emph{Completed fouls.} All 143 retained foul proxies were non-shooting fouls. As a retrospective check we use two free throws at the recorded foul time. The estimated mean rises from 0.902 to 0.911 (observed 0.930) and from 0.924 to 0.933 for the 43 short-clock fouls (observed 0.977). These predictions use information unavailable at the decision. The league-average game still has lower error overall on these fouls (0.03451 versus 0.03608).
 
-We report separately the one-second grid, the isolated one-second deliberate-miss delay, the ordinary-recovery counterfactual, the lower confidence limit for deliberate recovery, the two limits for three-shot risk and a 0.40 field-goal rebound rate. The shot-curve comparisons in Table~\ref{tab:ablation}a are separate experiments. The complete lists are in \path{results/ablation_notes.json}.
 \clearpage
 \end{appendix}
 

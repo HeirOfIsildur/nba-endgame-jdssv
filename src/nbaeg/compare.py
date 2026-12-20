@@ -21,6 +21,8 @@ the kind Annis and Kenter use; the estimated model is the main analysis. Outputs
                            (estimated and league-average models) against observed win rates, with game-clustered
                            bootstrap intervals for the observed rate and for observed minus predicted
   compare_actions_holdout.csv  opposite-parity fits, paired squared errors and fixed-prediction cluster intervals
+  compare_actions_start.csv  same held-out phases and paired weights split by start
+  compare_completed_fouls.csv  retrospective two-shot diagnostic at the recorded foul clock
 usage: python -m nbaeg.compare
 """
 import json
@@ -293,7 +295,7 @@ def performance(P):
 
 
 def action_prediction(L, par):
-    """Leader win probability conditional on the proxy action. Infeasible fouls have no prediction."""
+    """Leader probabilities at decision time and, for completed fouls, at the recorded time."""
     n = np.clip(np.round(L.t_dec / 0.1).astype(int), 1, ix(24)).values
     b = np.minimum(L.tol_D, 2).values
     ga = L.ftg_O.values
@@ -301,7 +303,12 @@ def action_prediction(L, par):
     S = solve(par)
     nf = 1 - S['NF'][n, DM - 3, s, 0, b, ga, 0]
     fl = 1 - S['FL'][n, DM - 3, s, 0, b, ga, 0]
-    return np.where(L.fouled == 1, fl, nf)
+    # Post-event diagnostic, never used to choose the action or select the common sample.
+    # Only for a logged non-shooting foul with no previous side-out and time remaining.
+    completed = L.fouled.eq(1) & L.sideouts.eq(0) & L.action.eq('foul') & (L.t_act > 0)
+    recorded = np.rint(L.t_act.where(completed, 0).to_numpy() / 0.1).astype(int)
+    two = 1 - S['F'][2, recorded, DM - 3, 0, b, ga, 0]
+    return np.where(L.fouled == 1, fl, nf), np.where(completed, two, np.nan)
 
 
 def action_predictions(P, F, held_out):
@@ -311,31 +318,38 @@ def action_predictions(P, F, held_out):
     L = leader_phases(Q)
     L = L[(L.lead == 3) & (L.t_dec >= 0.1)].copy()
     L['won_ot'] = np.where(L.ot_after == 1, 0.5, 1 - L.O_won)
-    L['pred_league-average'] = action_prediction(L, params_hand())
+    L['pred_league-average'], L['two_league-average'] = action_prediction(L, params_hand())
     if held_out:
         parts = []
         for train, test, par in season_folds(P, F):
             fold = L[L.season.isin(test)].copy()
             assert not fold.season.isin(train).any()
-            fold['pred_estimated'] = action_prediction(fold, par)
+            fold['pred_estimated'], fold['two_estimated'] = action_prediction(fold, par)
             parts.append(fold)
         L = pd.concat(parts, verify_integrity=True).loc[L.index]
     else:
-        L['pred_estimated'] = action_prediction(L, params_fitted())
+        L['pred_estimated'], L['two_estimated'] = action_prediction(L, params_fitted())
     return L
 
 
 def actions(P, F, held_out=False, B=2000, seed=2027):
     """Cluster by game, pairing the two predictions on each phase. Predictions stay fixed in resampling."""
     L = action_predictions(P, F, held_out)
-    n_all = len(L)
     L = L[L['pred_estimated'].notna() & L['pred_league-average'].notna()].copy()
-    L['tb'] = pd.cut(L.t_dec, [0, 6, 12, 24])
+    return action_scores(L, B, seed), L
+
+
+def action_scores(L, B=2000, seed=2027, by_start=False):
+    L = L.assign(tb=pd.cut(L.t_dec, [0, 6, 12, 24]))
     games = np.sort(L.gameId.unique())
     W = np.random.default_rng(seed).poisson(1.0, (B, len(games))).astype(float)
     gi = pd.Series(np.arange(len(games)), index=games)
     rows = []
-    for key, g in [('all', L)] + [(str(k), x) for k, x in L.groupby('tb', observed=True)] + [('(6, 24]', L[L.t_dec > 6])]:
+    if by_start:
+        groups = [('BC', L[L.s == 0]), ('FC', L[L.s == 1])]
+    else:
+        groups = [('all', L)] + [(str(k), x) for k, x in L.groupby('tb', observed=True)] + [('(6, 24]', L[L.t_dec > 6])]
+    for key, g in groups:
         for act, h in g.groupby('fouled'):
             w = W[:, gi[h.gameId].values]
             r = dict(t_bin=key, action='foul' if act == 1 else 'defend', n_phases=len(h), n_games=h.gameId.nunique(),
@@ -358,8 +372,20 @@ def actions(P, F, held_out=False, B=2000, seed=2027):
             paired = (w @ (est - fixed)) / w.sum(1)
             r['mse_difference_lo'], r['mse_difference_hi'] = np.percentile(paired, [2.5, 97.5])
             rows.append(r)
-    print(f'actions ({held_out=}): {n_all} phases, {n_all - len(L)} dropped (no model value for the action taken)')
-    return pd.DataFrame(rows), L
+    return pd.DataFrame(rows).rename(columns={'t_bin': 'start'} if by_start else {})
+
+
+def completed_scores(L):
+    rows = []
+    for label, h in [('all', L), ('(0, 6]', L[L.t_dec <= 6])]:
+        g = h[h.fouled == 1].dropna(subset=['two_estimated', 'two_league-average'])
+        row = dict(t_bin=label, n=len(g), n_games=g.gameId.nunique(), observed=g.won_ot.mean())
+        for model in ['estimated', 'league-average']:
+            pr = g['two_' + model]
+            row[model] = pr.mean()
+            row['mse_' + model] = ((pr - g.won_ot)**2).mean()
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def main():
@@ -369,9 +395,15 @@ def main():
     out = dict(annis=annis_table(sc, par), scenarios=scenarios(sc), option=option_value(), option_max=option_scan(),
                factorial=factorial(), worked=worked(), performance=performance(P))
     out['actions'], _ = actions(P, F)
-    out['actions_holdout'], _ = actions(P, F, held_out=True)
+    out['actions_holdout'], held = actions(P, F, held_out=True)
+    out['actions_start'] = action_scores(held, by_start=True)
+    out['completed_fouls'] = completed_scores(held)
+    # Empirical support near the worked example with both sides out of resources.
+    near = held[held.t_dec.between(2.5, 3.5) & (held.tol_D == 0) & (held.ftg_O == 0)]
+    counts = pd.crosstab(near.s, near.fouled).reindex(index=[0, 1], columns=[0, 1], fill_value=0)
+    out['near_example'] = counts.rename(index=SNAME, columns={0: 'defend', 1: 'foul'}).rename_axis('start').reset_index()
     for k, df in out.items():
-        df.to_csv(RES / f'compare_{k}.csv', index=False, float_format='%.9f' if k == 'actions_holdout' else '%.6f')
+        df.to_csv(RES / f'compare_{k}.csv', index=False, float_format='%.9f' if k in ('actions_holdout', 'actions_start', 'completed_fouls', 'performance') else '%.6f')
         print(f'== {k}')
         print(df.round(4).to_string(index=False))
 

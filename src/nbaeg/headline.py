@@ -250,8 +250,8 @@ def main():
           f'FT5 {r.ft_down2_5:+.2f}, >=1pp until {r.ft_down2_gain_ge1_until:.1f}, TO {r.timeout_value_down1_max:.2f}')
     sens_table(sv)
     ch = pd.read_csv(RES / 'calib_holdout.csv')
-    p('held-out calibration (Brier model / table): ' + '; '.join(
-        f'train {r.train}: {r.brier_model:.3f} / {r.brier_table:.3f}' for r in ch.itertuples()))
+    p('held-out calibration (MSE model / table): ' + '; '.join(
+        f'train {r.train}: {r.brier_model:.5f} / {r.brier_table:.5f}' for r in ch.itertuples()))
 
     p('\n== identification check (results/ident_check.csv): FG% unforced (>= 4 s left) minus forced (<= 1 s left) ==')
     ic = pd.read_csv(RES / 'ident_check.csv')
@@ -279,7 +279,7 @@ def main():
     for r in tr.itertuples():
         p(f'  {r.group} | {r.definition}: {r.rate:.3f} [{r.lo:.3f}, {r.hi:.3f}] (n={r.n})')
     cs = pd.read_csv(RES / 'calib_summary.csv', index_col=0).iloc[:, 0]
-    p(f'\ncalibration: n={int(cs["n"])}, Brier {cs["brier"]:.4f} vs constant {cs["brier_const"]:.4f}; '
+    p(f'\ncalibration: n={int(cs["n"])}, MSE {cs["brier"]:.4f} vs constant {cs["brier_const"]:.4f}; '
       f'score-and-time baseline {cs["brier_score_time"]:.4f}; mean predicted {cs["mean_pred"]:.3f} vs observed {cs["mean_obs"]:.3f}')
     chk = json.load(open(RES.parent / 'checks' / 'dp_check_out.json'))
     p(f'Mathematica ({chk["wolframVersion"]}): exact re-solve max |diff| V {chk["maxAbsDiffV"]:.1e} over '

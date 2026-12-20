@@ -244,6 +244,12 @@ def empirical(x):
 
 def durations_table(P, sc, cv):
     fts = foul_time_samples(P)
+    # Sensitivity to the operational duration groups. Preserve post-timeout starts as FC.
+    live = foul_time_samples(P[~P.reb_team])
+    team = foul_time_samples(P[P.reb_team])
+    restart = {**live, 'BC': np.r_[live['BC'], team['LIVE']],
+               'FC': np.r_[live['FC'], team['FC'], team['OREB']]}
+    restricted = foul_time_samples(P[(P.lead0 == -3) & (P.ftg_D == 0)])
     for k, v in fts.items():
         assert abs(v.mean() - sc[f'foul_el_{k}']) < 1e-9, k          # the same sample as the point estimate
     O = oreb_sample(P)
@@ -254,6 +260,7 @@ def durations_table(P, sc, cv):
     fe = {f'foul_el_{t}': sc[f'foul_el_{t}'] for t in TYPES}
     variants = [
         ('fixed durations (main analysis)', {}),
+        ('foul time: team rebounds as inbounds', {f'foul_el_{k}': v.mean() for k, v in restart.items()}),
         ('foul time: empirical distribution by start type', dict(foul_el_dist=fdist)),
         ('field-goal rebound delay: empirical distribution', dict(reb_time_dist=rdist)),
         ('both distributions', dict(foul_el_dist=fdist, reb_time_dist=rdist)),
@@ -269,7 +276,10 @@ def durations_table(P, sc, cv):
         check_mass(par)
         rows.append(dict(variant=lab, **key_numbers(solve(par))))
         print('durations:', lab, flush=True)
-    summ = dict(foul_time_sd={k: float(np.std(v)) for k, v in fts.items()},
+    summ = dict(team_rebound_counts={k: len(v) for k, v in team.items()},
+                restart_means={k: float(v.mean()) for k, v in restart.items()},
+                down_three_no_foul_to_give={k: [len(v), float(v.mean())] for k, v in restricted.items()},
+                foul_time_sd={k: float(np.std(v)) for k, v in fts.items()},
                 foul_time_n={k: int(len(v)) for k, v in fts.items()},
                 reb_delay_sd=float(np.std(rb)), reb_delay_n=int(len(rb)),
                 foul_time_support_points={k: int(len(d[0])) for k, d in fdist.items()})
@@ -289,6 +299,9 @@ SENS_COLS = {'up3_BC_3': 'foul_up3_BC_3', 'up3_FC_3': 'foul_up3_FC_3', 'miss_dow
 
 
 def uncertainty_table(boot, grid, dur):
+    # The two fixed foul-time shifts are already in sensitivity.csv.
+    extra = dur.iloc[1:]
+    extra = extra[~extra.variant.str.startswith('fouls take 0.5 s')]
     sens = pd.read_csv(RES / 'sensitivity.csv')
     main = sens.iloc[0]
     i = lambda t: int(round(t / DT)) - 1
@@ -309,7 +322,7 @@ def uncertainty_table(boot, grid, dur):
             if g == 'modelling choice':
                 # grids 0.2 and 0.5 s (the 1-s grid, Kenter's resolution, is reported separately)
                 vals = np.concatenate([vals, grid[grid.grid_s.isin([0.2, 0.5]) & (grid.variant == 'grid')][q].values,
-                                       dur.iloc[1:][q].values])
+                                       extra[q].values])
             r[f'{g}: min'] = np.nanmin(vals)
             r[f'{g}: max'] = np.nanmax(vals)
             r[f'{g}: n'] = int(np.isfinite(vals).sum())
@@ -319,7 +332,7 @@ def uncertainty_table(boot, grid, dur):
         used |= {v for v in sens.variant if any(p in v for p in pats)}
     rest = [v for v in sens.variant[1:] if v not in used]
     groups = {g: [v for v in sens.variant if any(p in v for p in pats)] for g, pats in GROUPS.items()}
-    groups['modelling choice'] += ['grid 0.2 s', 'grid 0.5 s'] + dur.variant.iloc[1:].tolist()
+    groups['modelling choice'] += ['grid 0.2 s', 'grid 0.5 s'] + extra.variant.tolist()
     return pd.DataFrame(rows), rest, groups
 
 
